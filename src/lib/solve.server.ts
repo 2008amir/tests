@@ -177,7 +177,23 @@ async function readFailure(provider: RealProvider, response: Response): Promise<
   throw new SolveError(`${provider} could not generate an answer.`, response.status >= 500);
 }
 
-async function callGemini({ prompt, brief, signal }: CallOptions): Promise<Answer> {
+// Limits Gemini's "answer" to the supplied options, so it cannot return a
+// bare letter or a reworded choice.
+function geminiSchema(options: readonly string[]) {
+  return {
+    type: "OBJECT",
+    properties: {
+      reasoning: { type: "STRING" },
+      answer: options.length ? { type: "STRING", enum: [...options] } : { type: "STRING" },
+      explanation: { type: "STRING" },
+      confidence: { type: "STRING", enum: ["High", "Medium", "Low"] },
+    },
+    required: ["reasoning", "answer", "explanation", "confidence"],
+    propertyOrdering: ["reasoning", "answer", "explanation", "confidence"],
+  };
+}
+
+async function callGemini({ prompt, brief, options, signal }: CallOptions): Promise<Answer> {
   const { apiKey, model } = settings("gemini");
 
   const response = await fetch(
@@ -192,6 +208,7 @@ async function callGemini({ prompt, brief, signal }: CallOptions): Promise<Answe
           temperature: 0,
           maxOutputTokens: maxTokens(brief),
           responseMimeType: "application/json",
+          responseSchema: geminiSchema(options),
         },
       }),
       signal,
