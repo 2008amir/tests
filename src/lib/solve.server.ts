@@ -43,15 +43,17 @@ const SYSTEM_PROMPT = `You are CBS Quiz Answers, an educational study assistant.
 Your job is to help learners understand academic questions.
 Analyse the question carefully and explain the reasoning.
 
-Return ONLY valid JSON with these fields:
+Return ONLY valid JSON with these fields, in this order (reason first, then commit to the answer):
 {
-  "answer": "Suggested answer",
   "explanation": "Clear explanation",
+  "answer": "Suggested answer",
   "confidence": "High, Medium, or Low"
 }
 
+In the explanation, recall the relevant fact, expand any abbreviation or acronym letter that appears in the options, and rule out the wrong options before choosing.
+
 For multiple-choice questions, identify the best-supported option and explain why it fits.
-For multiple-choice questions, the "answer" field must be exactly one of the supplied options, copied as written (for example "B. Abuja"), with nothing added.
+For multiple-choice questions, the "answer" field must be exactly one of the supplied options, copied as written (for example "B. Abuja"), with nothing added and no list number in front.
 For essay questions, provide a structured educational response.
 
 Do not invent facts. If the question is ambiguous, explain the uncertainty.
@@ -68,7 +70,8 @@ class SolveError extends Error {
   }
 }
 
-const BRIEF_INSTRUCTION = `Be fast: reply with the answer only and set "explanation" to an empty string.`;
+// A short line of reasoning before the answer makes small models noticeably more accurate.
+const BRIEF_INSTRUCTION = `Be fast: keep "explanation" to one or two short sentences.`;
 
 type CallOptions = { prompt: string; brief: boolean; signal: AbortSignal };
 
@@ -77,12 +80,16 @@ function systemPrompt(brief: boolean): string {
 }
 
 function maxTokens(brief: boolean): number {
-  return brief ? 300 : 1200;
+  return brief ? 400 : 1200;
 }
 
-function buildPrompt({ question, options, type }: SolveInput): string {
+const LETTERED_OPTION = /^\s*\(?[A-Z](?:\)|[.):])\s/i;
+
+export function buildPrompt({ question, options, type }: SolveInput): string {
+  // Options that already carry a letter are listed as they are: a second label confuses the model.
+  const lettered = options.length > 0 && options.every((option) => LETTERED_OPTION.test(option));
   const optionLines = options.length
-    ? options.map((option, index) => `${index + 1}. ${option}`).join("\n")
+    ? options.map((option, index) => (lettered ? option : `${index + 1}. ${option}`)).join("\n")
     : "No options supplied.";
 
   return `QUESTION TYPE: ${type}
@@ -169,7 +176,7 @@ async function callGemini({ prompt, brief, signal }: CallOptions): Promise<Answe
         systemInstruction: { parts: [{ text: systemPrompt(brief) }] },
         contents: [{ role: "user", parts: [{ text: prompt }] }],
         generationConfig: {
-          temperature: 0.2,
+          temperature: 0,
           maxOutputTokens: maxTokens(brief),
           responseMimeType: "application/json",
         },
@@ -209,7 +216,7 @@ async function callCompatible(
         { role: "system", content: systemPrompt(brief) },
         { role: "user", content: prompt },
       ],
-      temperature: 0.2,
+      temperature: 0,
       max_tokens: maxTokens(brief),
     }),
     signal,
@@ -285,10 +292,7 @@ function message(error: unknown): string {
   return error instanceof SolveError ? error.message : "The AI could not generate an answer.";
 }
 
-export async function solveQuestion(
-  input: SolveInput,
-  signal?: AbortSignal,
-): Promise<SolveResult> {
+export async function solveQuestion(input: SolveInput, signal?: AbortSignal): Promise<SolveResult> {
   const request: Request = { prompt: buildPrompt(input), brief: input.brief, signal };
 
   if (input.provider !== "multi") {

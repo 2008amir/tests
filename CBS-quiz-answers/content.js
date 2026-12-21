@@ -279,6 +279,16 @@ function cbsFillAnswerBox(answer) {
 function applyAnswerToPage(result) {
   const options = result.options || [];
 
+  // The page may have moved to another question while the answer was loading.
+  const current = extractActiveQuestion();
+
+  if (current ? !cbsSameQuestion(result, current) : options.length > 0) {
+    return {
+      done: false,
+      message: "The question on the page changed before the answer arrived, so nothing was selected. Press the shortcut again."
+    };
+  }
+
   if (options.length) {
     const index = cbsMatchOption(result.answer, options);
 
