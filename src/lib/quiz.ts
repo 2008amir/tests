@@ -8,6 +8,8 @@ export type SolveInput = {
   options: string[];
   type: string;
   provider: Provider;
+  /** Answer only, no explanation: used by the extension's shortcut and right-click menu. */
+  brief: boolean;
 };
 
 export type ParsedSolveInput = { ok: true; input: SolveInput } | { ok: false; error: string };
@@ -63,6 +65,7 @@ export function parseSolveInput(body: unknown): ParsedSolveInput {
       options: options as string[],
       type: typeof type === "string" && type.length <= 40 ? type : "unknown",
       provider,
+      brief: record["brief"] === true,
     },
   };
 }

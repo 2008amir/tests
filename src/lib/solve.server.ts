@@ -34,7 +34,9 @@ const COMPATIBLE_ENDPOINTS: Record<Exclude<RealProvider, "gemini">, string> = {
 };
 
 const FALLBACK_ORDER: RealProvider[] = ["gemini", "groq", "openrouter", "openai"];
-const TIMEOUT_MS = 45_000;
+// A slow provider call is raced against a second one instead of being waited out.
+const HEDGE_AFTER_MS = 4_000;
+const TOTAL_TIMEOUT_MS = 25_000;
 
 const SYSTEM_PROMPT = `You are CBS Quiz Answers, an educational study assistant.
 
@@ -56,7 +58,27 @@ Do not invent facts. If the question is ambiguous, explain the uncertainty.
 The learner must review and understand the suggestion.`;
 
 // Shown to the caller as-is; never contains provider details.
-class SolveError extends Error {}
+class SolveError extends Error {
+  /** True when trying the same call again may succeed (busy, timeout, network). */
+  readonly retryable: boolean;
+
+  constructor(message: string, retryable = false) {
+    super(message);
+    this.retryable = retryable;
+  }
+}
+
+const BRIEF_INSTRUCTION = `Be fast: reply with the answer only and set "explanation" to an empty string.`;
+
+type CallOptions = { prompt: string; brief: boolean; signal: AbortSignal };
+
+function systemPrompt(brief: boolean): string {
+  return brief ? `${SYSTEM_PROMPT}\n\n${BRIEF_INSTRUCTION}` : SYSTEM_PROMPT;
+}
+
+function maxTokens(brief: boolean): number {
+  return brief ? 300 : 1200;
+}
 
 function buildPrompt({ question, options, type }: SolveInput): string {
   const optionLines = options.length
@@ -96,13 +118,13 @@ export function parseAIResponse(text: string): Answer {
   const explanation = record["explanation"];
   const confidence = record["confidence"];
 
-  if (typeof answer !== "string" || typeof explanation !== "string") {
+  if (typeof answer !== "string" || !answer.trim()) {
     throw new SolveError("The AI returned an answer in an unexpected format.");
   }
 
   return {
     answer,
-    explanation,
+    explanation: typeof explanation === "string" ? explanation : "",
     confidence: typeof confidence === "string" ? confidence : "Not specified",
   };
 }
@@ -121,7 +143,10 @@ async function readFailure(provider: RealProvider, response: Response): Promise<
   console.error(`${provider} request failed (${response.status}):`, detail.slice(0, 500));
 
   if (response.status === 429 || response.status === 503) {
-    throw new SolveError(`${provider} is busy right now or over its usage limit. Try again shortly.`);
+    throw new SolveError(
+      `${provider} is busy right now or over its usage limit. Try again shortly.`,
+      true,
+    );
   }
   if (response.status === 400 || response.status === 401 || response.status === 403) {
     throw new SolveError(`${provider} rejected the request. Check its API key and model.`);
@@ -129,10 +154,10 @@ async function readFailure(provider: RealProvider, response: Response): Promise<
   if (response.status === 404) {
     throw new SolveError(`${provider} does not recognise the configured model.`);
   }
-  throw new SolveError(`${provider} could not generate an answer.`);
+  throw new SolveError(`${provider} could not generate an answer.`, response.status >= 500);
 }
 
-async function callGemini(prompt: string): Promise<Answer> {
+async function callGemini({ prompt, brief, signal }: CallOptions): Promise<Answer> {
   const { apiKey, model } = settings("gemini");
 
   const response = await fetch(
@@ -141,15 +166,15 @@ async function callGemini(prompt: string): Promise<Answer> {
       method: "POST",
       headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
       body: JSON.stringify({
-        systemInstruction: { parts: [{ text: SYSTEM_PROMPT }] },
+        systemInstruction: { parts: [{ text: systemPrompt(brief) }] },
         contents: [{ role: "user", parts: [{ text: prompt }] }],
         generationConfig: {
           temperature: 0.2,
-          maxOutputTokens: 1200,
+          maxOutputTokens: maxTokens(brief),
           responseMimeType: "application/json",
         },
       }),
-      signal: AbortSignal.timeout(TIMEOUT_MS),
+      signal,
     },
   );
 
@@ -171,7 +196,7 @@ async function callGemini(prompt: string): Promise<Answer> {
 
 async function callCompatible(
   provider: Exclude<RealProvider, "gemini">,
-  prompt: string,
+  { prompt, brief, signal }: CallOptions,
 ): Promise<Answer> {
   const { apiKey, model } = settings(provider);
 
@@ -181,13 +206,13 @@ async function callCompatible(
     body: JSON.stringify({
       model,
       messages: [
-        { role: "system", content: SYSTEM_PROMPT },
+        { role: "system", content: systemPrompt(brief) },
         { role: "user", content: prompt },
       ],
       temperature: 0.2,
-      max_tokens: 1200,
+      max_tokens: maxTokens(brief),
     }),
-    signal: AbortSignal.timeout(TIMEOUT_MS),
+    signal,
   });
 
   if (!response.ok) await readFailure(provider, response);
@@ -202,13 +227,57 @@ async function callCompatible(
   return parseAIResponse(text);
 }
 
-async function solveWith(provider: RealProvider, prompt: string): Promise<Answer> {
+async function attempt(provider: RealProvider, options: CallOptions): Promise<Answer> {
   try {
-    return provider === "gemini" ? await callGemini(prompt) : await callCompatible(provider, prompt);
+    return provider === "gemini"
+      ? await callGemini(options)
+      : await callCompatible(provider, options);
   } catch (error) {
     if (error instanceof SolveError) throw error;
     console.error(`${provider} call failed:`, error);
-    throw new SolveError(`${provider} could not be reached.`);
+    throw new SolveError(`${provider} took too long or could not be reached.`, true);
+  }
+}
+
+type Request = { prompt: string; brief: boolean; signal: AbortSignal | undefined };
+
+// Starts a second identical call when the first is slow or busy; the first answer wins.
+async function solveWith(provider: RealProvider, request: Request): Promise<Answer> {
+  const settle = new AbortController();
+  const signal = AbortSignal.any([
+    settle.signal,
+    AbortSignal.timeout(TOTAL_TIMEOUT_MS),
+    ...(request.signal ? [request.signal] : []),
+  ]);
+  const options: CallOptions = { prompt: request.prompt, brief: request.brief, signal };
+
+  const first = attempt(provider, options);
+
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const second = new Promise<Answer>((resolve, reject) => {
+    let started = false;
+    const start = () => {
+      if (started) return;
+      started = true;
+      attempt(provider, options).then(resolve, reject);
+    };
+
+    timer = setTimeout(start, HEDGE_AFTER_MS);
+    first.catch((error: unknown) => {
+      const retry = error instanceof SolveError && error.retryable && !signal.aborted;
+      if (retry) start();
+      else if (!started) reject(error);
+    });
+  });
+
+  try {
+    return await Promise.any([first, second]);
+  } catch (error) {
+    const errors = error instanceof AggregateError ? error.errors : [error];
+    throw errors.find((item) => item instanceof SolveError) ?? errors[0];
+  } finally {
+    clearTimeout(timer);
+    settle.abort();
   }
 }
 
@@ -216,12 +285,15 @@ function message(error: unknown): string {
   return error instanceof SolveError ? error.message : "The AI could not generate an answer.";
 }
 
-export async function solveQuestion(input: SolveInput): Promise<SolveResult> {
-  const prompt = buildPrompt(input);
+export async function solveQuestion(
+  input: SolveInput,
+  signal?: AbortSignal,
+): Promise<SolveResult> {
+  const request: Request = { prompt: buildPrompt(input), brief: input.brief, signal };
 
   if (input.provider !== "multi") {
     try {
-      const result = await solveWith(input.provider, prompt);
+      const result = await solveWith(input.provider, request);
       return { success: true, ...result, provider: input.provider };
     } catch (error) {
       return { success: false, error: message(error) };
@@ -233,7 +305,7 @@ export async function solveQuestion(input: SolveInput): Promise<SolveResult> {
   for (const provider of FALLBACK_ORDER) {
     if (!process.env[PROVIDER_CONFIG[provider].keyName]) continue;
     try {
-      const result = await solveWith(provider, prompt);
+      const result = await solveWith(provider, request);
       return { success: true, ...result, provider };
     } catch (error) {
       errors.push(message(error));

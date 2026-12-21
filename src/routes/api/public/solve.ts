@@ -36,7 +36,7 @@ export const Route = createFileRoute("/api/public/solve")({
           return json({ success: false, error: parsed.error }, 400);
         }
 
-        const result = await solveQuestion(parsed.input);
+        const result = await solveQuestion(parsed.input, request.signal);
         return json(result, result.success ? 200 : 502);
       },
     },

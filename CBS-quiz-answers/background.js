@@ -32,10 +32,21 @@ async function showError(tabId, message) {
 
 // Analyze the question and request an AI answer.
 
+// Only the newest request counts: starting a new one drops the one in progress.
+let requestCount = 0;
+let activeController = null;
+
 async function solveActiveTab(tabId) {
   if (!tabId) {
     throw new Error("No active browser tab found.");
   }
+
+  const requestId = ++requestCount;
+  const isStale = () => requestId !== requestCount;
+
+  activeController?.abort();
+  const controller = new AbortController();
+  activeController = controller;
 
   // Detect the question first.
   const detected = await chrome.tabs.sendMessage(tabId, {
@@ -49,6 +60,8 @@ async function solveActiveTab(tabId) {
     );
     return;
   }
+
+  if (isStale()) return;
 
   // Show the loading panel immediately after detection.
   await chrome.tabs.sendMessage(tabId, {
@@ -65,26 +78,38 @@ async function solveActiveTab(tabId) {
   const provider = saved.selectedProvider || "gemini";
 
   // Request the AI answer.
-  const response = await fetch(CBS_API_URL, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json"
-    },
-    body: JSON.stringify({
-      question: detected.question,
-      options: detected.options || [],
-      type: detected.type || "unknown",
-      provider
-    })
-  });
-
+  let response;
   let result;
 
   try {
+    response = await fetch(CBS_API_URL, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({
+        question: detected.question,
+        options: detected.options || [],
+        type: detected.type || "unknown",
+        provider,
+        brief: true // The panel shows the answer only, so skip the explanation.
+      }),
+      signal: controller.signal
+    });
+
     result = await response.json();
-  } catch {
-    throw new Error("Invalid response from AI backend.");
+  } catch (error) {
+    // A newer request replaced this one: drop it quietly.
+    if (isStale() || error.name === "AbortError") return;
+
+    throw new Error(
+      response
+        ? "Invalid response from AI backend."
+        : "Could not reach the answer service. Check your internet connection."
+    );
   }
+
+  if (isStale()) return;
 
   if (!response.ok || !result.success) {
     throw new Error(

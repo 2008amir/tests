@@ -39,8 +39,14 @@ describe("parseSolveInput", () => {
         options: ["A. Paris", "B. Rome"],
         type: "multiple_choice",
         provider: "multi",
+        brief: false,
       },
     });
+  });
+
+  it("asks for the answer only when the extension requests a brief reply", () => {
+    const parsed = parseSolveInput({ question: "What is the capital of France?", brief: true });
+    expect(parsed.ok && parsed.input.brief).toBe(true);
   });
 
   it("keeps a supported AI provider and rejects an unsupported one", () => {
