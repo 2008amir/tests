@@ -224,5 +224,25 @@ providerSelect.addEventListener("change", async () => {
   });
 });
 
+// Show the question that is on the page right now; fall back to the last saved one.
+async function loadCurrentQuestion() {
+  try {
+    const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+    const result = tab?.id
+      ? await chrome.tabs.sendMessage(tab.id, { action: "ANALYZE_QUIZ" })
+      : null;
+
+    if (result?.success) {
+      clearError();
+      renderQuestion(result);
+      return;
+    }
+  } catch {
+    // Not a page the extension can read: keep the saved question.
+  }
+
+  await loadSavedQuestion();
+}
+
 loadProviderPreference();
-loadSavedQuestion();
+loadCurrentQuestion();
