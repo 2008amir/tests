@@ -28,3 +28,10 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+## Project rules
+
+- The Chrome extension source lives in `CBS-quiz-answers/`; its server address is set only in `CBS-quiz-answers/config.js`. Why: one place to change when the published address changes.
+- After any change to the extension, rebuild `public/cbs-quiz-answers.zip` from that folder (without `test.html`). Why: the site's download button serves that file.
+- The extension calls `src/routes/api/public/solve.ts`; the web page calls the `solveQuiz` server function; both share `src/lib/solve.server.ts` and the rules in `src/lib/quiz.ts`. Why: one answer pipeline for both callers.
+- `CBS-quiz-backend/` is the retired local Express server, kept for reference only; do not extend it.

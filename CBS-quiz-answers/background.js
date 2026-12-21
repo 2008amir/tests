@@ -1,6 +1,6 @@
 
 const MENU_ID = "cbs-solve-quiz";
-const API_URL = "http://localhost:3000/api/solve";
+importScripts("config.js"); // defines CBS_API_URL
 
 // Create the right-click menu.
 chrome.runtime.onInstalled.addListener(() => {
@@ -60,12 +60,8 @@ async function solveActiveTab(tabId) {
     }
   });
 
-  // Retrieve saved provider.
-  const saved = await chrome.storage.local.get("selectedProvider");
-  const provider = saved.selectedProvider || "gemini";
-
   // Request the AI answer.
-  const response = await fetch(API_URL, {
+  const response = await fetch(CBS_API_URL, {
     method: "POST",
     headers: {
       "Content-Type": "application/json"
@@ -73,8 +69,7 @@ async function solveActiveTab(tabId) {
     body: JSON.stringify({
       question: detected.question,
       options: detected.options || [],
-      type: detected.type || "unknown",
-      provider
+      type: detected.type || "unknown"
     })
   });
 
