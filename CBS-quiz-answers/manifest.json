@@ -2,7 +2,7 @@
 {
   "manifest_version": 3,
   "name": "CBS-quiz-answers",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "AI-powered quiz practice assistant by CodeBreakers.",
   "permissions": [
     "contextMenus",
@@ -39,7 +39,7 @@
   "content_scripts": [
     {
       "matches": ["http://*/*", "https://*/*"],
-      "js": ["content.js"],
+      "js": ["answer-match.js", "content.js"],
       "run_at": "document_idle"
     }
   ]

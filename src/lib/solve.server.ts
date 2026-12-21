@@ -49,6 +49,7 @@ Return ONLY valid JSON with these fields:
 }
 
 For multiple-choice questions, identify the best-supported option and explain why it fits.
+For multiple-choice questions, the "answer" field must be exactly one of the supplied options, copied as written (for example "B. Abuja"), with nothing added.
 For essay questions, provide a structured educational response.
 
 Do not invent facts. If the question is ambiguous, explain the uncertainty.

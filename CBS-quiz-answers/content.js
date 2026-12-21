@@ -150,6 +150,157 @@ function analyzePage() {
     detectedAt: new Date().toISOString()
   };
 }
+// CBS-quiz-answers — Choose the answer on the page
+
+function cbsIsVisible(element) {
+  const rect = element.getBoundingClientRect();
+  return rect.width > 0 && rect.height > 0;
+}
+
+function cbsInPanel(element) {
+  return Boolean(element.closest("#cbs-floating-panel"));
+}
+
+function cbsInputLabel(input) {
+  const label =
+    input.closest("label") ||
+    (input.id
+      ? document.querySelector(`label[for="${CSS.escape(input.id)}"]`)
+      : null);
+
+  return cleanText((label || input.parentElement)?.innerText || "");
+}
+
+// Tick the radio button or checkbox that belongs to the option.
+function cbsSelectInput(option, optionIndex, optionCount) {
+  const inputs = [
+    ...document.querySelectorAll('input[type="radio"], input[type="checkbox"]')
+  ].filter(input => !input.disabled && !cbsInPanel(input));
+
+  if (!inputs.length) return false;
+
+  let target = inputs.find(input => {
+    const label = cbsSplitOption(cbsInputLabel(input));
+    return label.text && label.text === option.text;
+  });
+
+  if (!target && option.letter) {
+    target = inputs.find(input =>
+      (input.value || "").trim().toUpperCase() === option.letter ||
+      cbsSplitOption(cbsInputLabel(input)).letter === option.letter
+    );
+  }
+
+  // Same number of choices as options: use the position.
+  if (!target && inputs.length === optionCount) {
+    target = inputs[optionIndex];
+  }
+
+  if (!target) return false;
+
+  if (!target.checked) target.click();
+  return true;
+}
+
+// Click the option when the page uses buttons or cards instead of inputs.
+function cbsClickOptionElement(option) {
+  if (!option.text) return false;
+
+  const elements = document.querySelectorAll(
+    'button, [role="radio"], [role="option"], [role="button"], label, li, a, td, div, span, p'
+  );
+
+  let best = null;
+
+  for (const element of elements) {
+    if (cbsInPanel(element) || !cbsIsVisible(element)) continue;
+
+    const text = cleanText(element.innerText);
+    if (!text || text.length > option.text.length + 12) continue;
+
+    if (cbsSplitOption(text).text !== option.text) continue;
+
+    // Prefer the innermost match; the click still reaches its parents.
+    if (!best || best.contains(element)) best = element;
+  }
+
+  if (!best) return false;
+
+  best.click();
+  return true;
+}
+
+function cbsIsAnswerBox(element) {
+  if (!element || cbsInPanel(element) || element.disabled || element.readOnly) {
+    return false;
+  }
+
+  if (element.tagName === "TEXTAREA") return true;
+  if (element.isContentEditable) return true;
+
+  return element.tagName === "INPUT" &&
+    ["text", "search", ""].includes((element.getAttribute("type") || "").toLowerCase());
+}
+
+// Type the answer into the page's answer box for written questions.
+function cbsFillAnswerBox(answer) {
+  let box = cbsIsAnswerBox(document.activeElement) ? document.activeElement : null;
+
+  if (!box) {
+    box = [...document.querySelectorAll("textarea")]
+      .find(element => cbsIsAnswerBox(element) && cbsIsVisible(element));
+  }
+
+  if (!box) {
+    const inputs = [...document.querySelectorAll("input")]
+      .filter(element => cbsIsAnswerBox(element) && cbsIsVisible(element));
+
+    if (inputs.length === 1) box = inputs[0];
+  }
+
+  if (!box) return false;
+
+  if (box.isContentEditable) {
+    box.textContent = answer;
+  } else {
+    const prototype = box.tagName === "TEXTAREA"
+      ? HTMLTextAreaElement.prototype
+      : HTMLInputElement.prototype;
+
+    // Use the native setter so pages built with frameworks notice the change.
+    Object.getOwnPropertyDescriptor(prototype, "value").set.call(box, answer);
+  }
+
+  box.dispatchEvent(new Event("input", { bubbles: true }));
+  box.dispatchEvent(new Event("change", { bubbles: true }));
+  return true;
+}
+
+function applyAnswerToPage(result) {
+  const options = result.options || [];
+
+  if (options.length) {
+    const index = cbsMatchOption(result.answer, options);
+
+    if (index === -1) {
+      return { done: false, message: "Could not match the answer to an option on the page." };
+    }
+
+    const option = cbsSplitOption(options[index]);
+    const selected =
+      cbsSelectInput(option, index, options.length) ||
+      cbsClickOptionElement(option);
+
+    return selected
+      ? { done: true, message: `Selected on the page: ${options[index]}` }
+      : { done: false, message: "Could not find this option on the page to select it." };
+  }
+
+  return cbsFillAnswerBox(result.answer)
+    ? { done: true, message: "Answer entered in the answer box." }
+    : { done: false, message: "No answer box was found on the page." };
+}
+
 // CBS-quiz-answers — Floating answer panel
 
 
@@ -331,12 +482,25 @@ function showFloatingPanel(result) {
     answer.textContent = result.answer || "No answer returned.";
   }
 
+  let autoNote = null;
+
+  if (result?.autoSelect) {
+    autoNote = document.createElement("div");
+    autoNote.id = "cbs-panel-auto";
+    autoNote.textContent = result.autoSelect.message;
+    autoNote.style.cssText =
+      "margin-top:10px;font-size:12px;line-height:1.4;color:" +
+      (result.autoSelect.done ? "#34d399" : "#fbbf24");
+  }
+
   content.append(
     questionLabel,
     question,
     answerLabel,
     answer
   );
+
+  if (autoNote) content.appendChild(autoNote);
 
   const footer = document.createElement("div");
   footer.id = "cbs-panel-footer";
@@ -394,7 +558,15 @@ function showFloatingPanel(result) {
 chrome.runtime.onMessage.addListener(
   (message, sender, sendResponse) => {
         if (message.action === "SHOW_ANSWER_PANEL") {
-      showFloatingPanel(message.result);
+      const result = message.result;
+
+      // Once the answer is in, choose it on the page.
+      const autoSelect =
+        result?.success && !result.loading && result.answer
+          ? applyAnswerToPage(result)
+          : null;
+
+      showFloatingPanel(autoSelect ? { ...result, autoSelect } : result);
       sendResponse({ success: true });
       return true;
     }
