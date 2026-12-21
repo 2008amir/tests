@@ -5,75 +5,333 @@ function cleanText(text) {
   return (text || "").replace(/\s+/g, " ").trim();
 }
 
-function getPageText() {
-  return cleanText(document.body?.innerText || "");
+const CBS_SKIP_TAGS = new Set([
+  "SCRIPT", "STYLE", "NOSCRIPT", "TEMPLATE", "SELECT", "OPTION", "TEXTAREA"
+]);
+
+// Elements that usually hold one whole answer choice.
+const CBS_OPTION_BOX =
+  'label, button, li, td, th, [role="radio"], [role="option"], [role="checkbox"], [role="button"]';
+
+// The choices found by the last detection, with where each one sits on the page.
+let cbsLastDetection = null;
+
+// Reads the visible page as text, one line per block or answer choice, and
+// remembers which piece of the page each part of the text came from.
+function cbsReadPage() {
+  const chunks = [];
+  let text = "";
+
+  if (!document.body) return { text, chunks };
+
+  const blocks = new Map();
+
+  function blockOf(element) {
+    if (!element || element === document.body) return document.body;
+    if (blocks.has(element)) return blocks.get(element);
+
+    const display = getComputedStyle(element).display;
+    const block = display === "inline" || display === "contents"
+      ? blockOf(element.parentElement)
+      : element;
+
+    blocks.set(element, block);
+    return block;
+  }
+
+  const walker = document.createTreeWalker(
+    document.body,
+    NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT,
+    {
+      acceptNode(node) {
+        if (node.nodeType !== Node.ELEMENT_NODE) return NodeFilter.FILTER_ACCEPT;
+
+        if (CBS_SKIP_TAGS.has(node.tagName) || node.id === "cbs-floating-panel") {
+          return NodeFilter.FILTER_REJECT;
+        }
+
+        const style = getComputedStyle(node);
+        return style.display === "none" || style.visibility === "hidden"
+          ? NodeFilter.FILTER_REJECT
+          : NodeFilter.FILTER_ACCEPT;
+      }
+    }
+  );
+
+  let lastBlock = null;
+  let lastBox = null;
+  let pendingBreak = false;
+
+  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+    if (node.nodeType === Node.ELEMENT_NODE) {
+      if (node.tagName === "BR" || node.tagName === "HR") pendingBreak = true;
+      continue;
+    }
+
+    const value = node.nodeValue.replace(/\s+/g, " ");
+    if (!value) continue;
+
+    const parent = node.parentElement;
+    const block = blockOf(parent);
+    const box = parent ? parent.closest(CBS_OPTION_BOX) : null;
+
+    if (text && (pendingBreak || block !== lastBlock || box !== lastBox)) {
+      text += "\n";
+    }
+
+    pendingBreak = false;
+    lastBlock = block;
+    lastBox = box;
+
+    if (value === " ") {
+      text += " ";
+      continue;
+    }
+
+    chunks.push({ start: text.length, node });
+    text += value;
+  }
+
+  return { text, chunks };
 }
 
-// Recognize answer labels such as (A), A), and A.
-function extractOptions(text) {
-  const marker = /(?:^|\s)(?:\(([A-D])\)|([A-D])[.)])\s*/gi;
-  const matches = [...text.matchAll(marker)];
+function cbsNodeAt(chunks, offset) {
+  let found = null;
+
+  for (const chunk of chunks) {
+    if (chunk.start > offset) break;
+    found = chunk.node;
+  }
+
+  return found;
+}
+
+// A line that is an exam control, not part of the question.
+const CBS_CONTROL_LINE =
+  /^[^\w\n]*(?:previous|prev|next|submit exam|submit|skip|clear (?:answer|selection|response)|mark for review|flag(?: question)?|exam number\b.*|shortcuts:.*|time (?:left|remaining)\b.*)(?:[ \t]+question)?[^\w\n]*$/im;
+
+// Finds lettered choices (A. / A) / (A)) that follow each other in order.
+function cbsFindMarkers(text, pattern) {
+  const candidates = [...text.matchAll(pattern)].map(match => {
+    const lead = match[0].length - match[0].trimStart().length;
+    const at = match.index + lead;
+
+    return {
+      letter: (match[1] || match[2]).toUpperCase(),
+      at,
+      end: match.index + match[0].length,
+      lineStart: !text.slice(0, at).trimEnd() || /\n[^\S\n]*$/.test(text.slice(0, at))
+    };
+  });
+
+  function sequenceFrom(list, startIndex) {
+    const sequence = [list[startIndex]];
+
+    for (let i = startIndex + 1; i < list.length; i++) {
+      const expected = String.fromCharCode(
+        sequence[sequence.length - 1].letter.charCodeAt(0) + 1
+      );
+
+      if (list[i].letter === expected) sequence.push(list[i]);
+    }
+
+    return sequence;
+  }
+
+  function best(list) {
+    let chosen = [];
+
+    list.forEach((candidate, index) => {
+      if (candidate.letter !== "A") return;
+
+      const sequence = sequenceFrom(list, index);
+      const hasText = sequence.length > 1 &&
+        cleanText(text.slice(sequence[0].end, sequence[1].at));
+
+      // Prefer the longest run; among equals, the latest "A" that has its own text.
+      if (
+        sequence.length > chosen.length ||
+        (sequence.length === chosen.length && hasText)
+      ) {
+        chosen = sequence;
+      }
+    });
+
+    return chosen;
+  }
+
+  const onLines = best(candidates.filter(candidate => candidate.lineStart));
+  return onLines.length >= 2 ? onLines : best(candidates);
+}
+
+// Splits one question's text into the question and its choices.
+function cbsParseQuestion(text) {
+  let markers = cbsFindMarkers(
+    text,
+    /(?:^|\s)(?:\(([A-F])\)|([A-F])[.)])[^\S\n]*\n?[^\S\n]*/gm
+  );
+
+  if (markers.length < 2) {
+    // Lower-case labels count only at the start of a line.
+    markers = cbsFindMarkers(
+      text,
+      /^[^\S\n]*(?:\(([a-f])\)|([a-f])[.)])[^\S\n]*\n?[^\S\n]*/gm
+    );
+  }
+
+  if (markers.length < 2) {
+    const control = CBS_CONTROL_LINE.exec(text);
+    const body = control && cleanText(text.slice(0, control.index)).length >= 8
+      ? text.slice(0, control.index)
+      : text;
+
+    return { question: cleanText(body), options: [], offsets: [] };
+  }
+
   const options = [];
+  const offsets = [];
+  let singleLines = true;
 
-  for (let i = 0; i < matches.length; i++) {
-    const match = matches[i];
-    const letter = (match[1] || match[2]).toUpperCase();
+  markers.forEach((marker, index) => {
+    const last = index === markers.length - 1;
+    let raw = text.slice(marker.end, last ? text.length : markers[index + 1].at);
 
-    const start = match.index + match[0].length;
-    const end = i + 1 < matches.length
-      ? matches[i + 1].index
-      : text.length;
+    if (last) {
+      const lines = raw.split("\n");
+      const first = lines.findIndex(line => line.trim());
 
-    const value = cleanText(text.slice(start, end));
+      if (first !== -1) {
+        let stop = lines.length;
 
-    if (value && value.length < 500) {
-     options.push(`${letter}. ${value.replace(/^(?:\([A-D]\)|[A-D][.)])\s*/i, "").trim()}`);
+        for (let i = first + 1; i < lines.length; i++) {
+          if (singleLines || CBS_CONTROL_LINE.test(lines[i])) {
+            stop = i;
+            break;
+          }
+        }
+
+        raw = lines.slice(0, stop).join("\n");
+      }
+
+      // Controls written on the same line as the last choice.
+      raw = raw.split(/\b(?:PREVIOUS|NEXT|SUBMIT EXAM|EXAM NUMBER|SHORTCUTS:)/)[0];
+    } else if (raw.trim().includes("\n")) {
+      singleLines = false;
+    }
+
+    const value = cleanText(raw);
+
+    if (value && value.length < 480) {
+      options.push(`${marker.letter}. ${value}`);
+      offsets.push(marker.at);
+    }
+  });
+
+  return {
+    question: cleanText(text.slice(0, markers[0].at)),
+    options,
+    offsets
+  };
+}
+
+// Picks the question the user is working on when the page shows several.
+function cbsPickRun(runs, page, selectedText) {
+  if (runs.length === 1) return runs[0];
+
+  if (selectedText.length >= 8) {
+    const selected = runs.find(run =>
+      cleanText(page.text.slice(run.start, run.end)).includes(selectedText)
+    );
+
+    if (selected) return selected;
+  }
+
+  // The lowest heading that is at or above the middle of the screen.
+  const middle = window.innerHeight / 2;
+  let current = null;
+  let firstBelow = null;
+
+  for (const run of runs) {
+    const element = cbsNodeAt(page.chunks, run.start)?.parentElement;
+    if (!element) continue;
+
+    const top = element.getBoundingClientRect().top;
+
+    if (top <= middle) current = run;
+    else if (!firstBelow) firstBelow = run;
+  }
+
+  return current || firstBelow || runs[0];
+}
+
+function extractActiveQuestion(page, selectedText) {
+  const headings = [...page.text.matchAll(/\bQuestion\s+(\d+)\b/gi)];
+  if (!headings.length) return null;
+
+  // Headings that repeat the same number belong to one question.
+  const runs = [];
+
+  headings.forEach(match => {
+    const last = runs[runs.length - 1];
+
+    if (last && last.number === match[1]) {
+      last.starts.push(match.index + match[0].length);
+    } else {
+      if (last) last.end = match.index;
+      runs.push({
+        number: match[1],
+        start: match.index,
+        starts: [match.index + match[0].length],
+        end: page.text.length
+      });
+    }
+  });
+
+  const run = cbsPickRun(runs, page, selectedText);
+
+  // Start after the heading that is followed by the choices.
+  let from = run.starts[0];
+  let parsed = cbsParseQuestion(page.text.slice(from, run.end));
+
+  for (let i = 1; i < run.starts.length && parsed.options.length < 2; i++) {
+    const next = cbsParseQuestion(page.text.slice(run.starts[i], run.end));
+
+    if (next.options.length >= 2) {
+      from = run.starts[i];
+      parsed = next;
     }
   }
 
-  return options;
-}
-
-function extractActiveQuestion() {
-  const pageText = getPageText();
-
-  // Find the active question heading.
-  const heading = /\bQuestion\s+\d+\b/i;
-  const headingMatch = heading.exec(pageText);
-
-  if (!headingMatch) {
-    return null;
-  }
-
-  let content = pageText.slice(
-    headingMatch.index + headingMatch[0].length
-  );
-
-  // Remove navigation and exam controls after the question.
-  content = content.split(
-    /\b(?:PREVIOUS|NEXT|SUBMIT EXAM|EXAM NUMBER|SHORTCUTS:)\b/i
-  )[0];
-
-  const options = extractOptions(content);
-
-  // Remove the answer choices from the question text.
-  const firstOption = /(?:^|\s)(?:\([A-D]\)|[A-D][.)])\s*/i;
-  const optionMatch = firstOption.exec(content);
-
-  const question = cleanText(
-    optionMatch
-      ? content.slice(0, optionMatch.index)
-      : content
-  );
+  const question = parsed.question
+    .replace(/^\s*(?:of|\/)\s*\d+\b/i, "")
+    .replace(/^[\s:.\-–—·|]+/, "")
+    .trim();
 
   if (!question) return null;
 
   return {
     question,
-    options,
-    type: options.length >= 2
-      ? "multiple_choice"
-      : "unknown"
+    options: parsed.options,
+    nodes: parsed.offsets.map(offset => cbsNodeAt(page.chunks, from + offset))
+  };
+}
+
+// Pages without a "Question 1" heading: use the lettered choices on the page.
+function extractByOptions(page) {
+  const parsed = cbsParseQuestion(page.text);
+  if (parsed.options.length < 2) return null;
+
+  const before = page.text.slice(0, parsed.offsets[0]).split("\n")
+    .map(cleanText)
+    .filter(line => line.length >= 8);
+
+  const question = before[before.length - 1];
+  if (!question) return null;
+
+  return {
+    question,
+    options: parsed.options,
+    nodes: parsed.offsets.map(offset => cbsNodeAt(page.chunks, offset))
   };
 }
 
@@ -111,45 +369,51 @@ function analyzePage() {
     window.getSelection()?.toString()
   );
 
-  let detected = extractActiveQuestion();
+  const page = cbsReadPage();
+
+  let detected =
+    extractActiveQuestion(page, selectedText) ||
+    extractByOptions(page);
 
   if (!detected && selectedText.length >= 8) {
-    detected = {
-      question: selectedText,
-      options: [],
-      type: "unknown"
-    };
+    // The highlighted text may hold the choices too.
+    const parsed = cbsParseQuestion(window.getSelection().toString());
+
+    detected = parsed.options.length >= 2 && parsed.question.length >= 8
+      ? { question: parsed.question, options: parsed.options, nodes: [] }
+      : { question: selectedText, options: [], nodes: [] };
   }
 
   if (!detected) {
     const fallback = getFallbackQuestion();
 
     if (fallback) {
-      detected = {
-        question: fallback,
-        options: [],
-        type: "unknown"
-      };
+      detected = { question: fallback, options: [], nodes: [] };
     }
   }
 
   if (!detected || detected.question.length < 8) {
+    cbsLastDetection = null;
+
     return {
       success: false,
       error: "No active question detected. Try highlighting the question."
     };
   }
 
+  cbsLastDetection = { options: detected.options, nodes: detected.nodes };
+
   return {
     success: true,
     question: detected.question,
     options: detected.options,
-    type: detected.type,
+    type: detected.options.length >= 2 ? "multiple_choice" : "unknown",
     pageTitle: document.title,
     pageUrl: location.href,
     detectedAt: new Date().toISOString()
   };
 }
+
 // CBS-quiz-answers — Choose the answer on the page
 
 function cbsIsVisible(element) {
@@ -171,29 +435,87 @@ function cbsInputLabel(input) {
   return cleanText((label || input.parentElement)?.innerText || "");
 }
 
-// Tick the radio button or checkbox that belongs to the option.
-function cbsSelectInput(option, optionIndex, optionCount) {
-  const inputs = [
-    ...document.querySelectorAll('input[type="radio"], input[type="checkbox"]')
-  ].filter(input => !input.disabled && !cbsInPanel(input));
+function cbsIsChoiceInput(element) {
+  return Boolean(element) && element.tagName === "INPUT" &&
+    ["radio", "checkbox"].includes(element.type) && !element.disabled;
+}
 
-  if (!inputs.length) return false;
+// Same text, and the same letter whenever both sides carry one.
+function cbsSameOption(text, option) {
+  const part = cbsSplitOption(text);
 
-  let target = inputs.find(input => {
-    const label = cbsSplitOption(cbsInputLabel(input));
-    return label.text && label.text === option.text;
-  });
+  return Boolean(part.text) && part.text === option.text &&
+    (!part.letter || !option.letter || part.letter === option.letter);
+}
 
-  if (!target && option.letter) {
-    target = inputs.find(input =>
-      (input.value || "").trim().toUpperCase() === option.letter ||
-      cbsSplitOption(cbsInputLabel(input)).letter === option.letter
-    );
+// Where the detected choices sit on the page: the part of the page that holds
+// this question, and the element that holds only the wanted choice.
+function cbsOptionPlace(options, index) {
+  const detection = cbsLastDetection;
+
+  if (
+    !detection ||
+    JSON.stringify(detection.options) !== JSON.stringify(options) ||
+    detection.nodes.length !== options.length ||
+    detection.nodes.some(node => !node || !node.isConnected)
+  ) {
+    return { root: document, box: null, element: null };
   }
 
-  // Same number of choices as options: use the position.
-  if (!target && inputs.length === optionCount) {
-    target = inputs[optionIndex];
+  const nodes = detection.nodes;
+
+  let root = nodes[0].parentElement;
+  while (root && !nodes.every(node => root.contains(node))) root = root.parentElement;
+
+  let box = null;
+  let element = nodes[index].parentElement;
+
+  while (
+    element && element !== document.body &&
+    !nodes.some((node, i) => i !== index && element.contains(node))
+  ) {
+    box = element;
+    element = element.parentElement;
+  }
+
+  return { root: root || document, box, element: nodes[index].parentElement };
+}
+
+// Tick the radio button or checkbox that belongs to the option.
+function cbsSelectInput(option, optionIndex, optionCount, place) {
+  let target = null;
+
+  if (place.box) {
+    const own = [...place.box.querySelectorAll("input")].filter(cbsIsChoiceInput);
+    const label = place.box.closest("label") || place.box.querySelector("label");
+
+    if (own.length === 1) target = own[0];
+    else if (cbsIsChoiceInput(label?.control)) target = label.control;
+  }
+
+  if (!target) {
+    const inputs = [
+      ...place.root.querySelectorAll('input[type="radio"], input[type="checkbox"]')
+    ].filter(input => !input.disabled && !cbsInPanel(input));
+
+    if (!inputs.length) return false;
+
+    const byLabel = inputs.filter(input => cbsSameOption(cbsInputLabel(input), option));
+    if (byLabel.length === 1) target = byLabel[0];
+
+    if (!target && option.letter) {
+      const byLetter = inputs.filter(input =>
+        (input.value || "").trim().toUpperCase() === option.letter ||
+        cbsSplitOption(cbsInputLabel(input)).letter === option.letter
+      );
+
+      if (byLetter.length === 1) target = byLetter[0];
+    }
+
+    // Same number of choices as options: use the position.
+    if (!target && inputs.length === optionCount) {
+      target = inputs[optionIndex];
+    }
   }
 
   if (!target) return false;
@@ -203,14 +525,19 @@ function cbsSelectInput(option, optionIndex, optionCount) {
 }
 
 // Click the option when the page uses buttons or cards instead of inputs.
-function cbsClickOptionElement(option) {
+function cbsClickOptionElement(option, place) {
   if (!option.text) return false;
 
-  const elements = document.querySelectorAll(
-    'button, [role="radio"], [role="option"], [role="button"], label, li, a, td, div, span, p'
-  );
+  const scope = place.box || place.root;
+  const elements = [
+    ...(scope.nodeType === Node.ELEMENT_NODE ? [scope] : []),
+    ...scope.querySelectorAll(
+      'button, [role="radio"], [role="option"], [role="button"], label, li, a, td, div, span, p'
+    )
+  ];
 
   let best = null;
+  let matches = 0;
 
   for (const element of elements) {
     if (cbsInPanel(element) || !cbsIsVisible(element)) continue;
@@ -218,11 +545,24 @@ function cbsClickOptionElement(option) {
     const text = cleanText(element.innerText);
     if (!text || text.length > option.text.length + 12) continue;
 
-    if (cbsSplitOption(text).text !== option.text) continue;
+    if (!cbsSameOption(text, option)) continue;
 
     // Prefer the innermost match; the click still reaches its parents.
-    if (!best || best.contains(element)) best = element;
+    if (!best) {
+      best = element;
+      matches = 1;
+    } else if (best.contains(element)) {
+      best = element;
+    } else if (!element.contains(best)) {
+      matches++;
+    }
   }
+
+  // Two different places on the page show this text: do not guess.
+  if (matches > 1) return false;
+
+  // The choice was found during detection but its text is laid out differently.
+  if (!best && place.box && place.element) best = place.element;
 
   if (!best) return false;
 
@@ -287,9 +627,10 @@ function applyAnswerToPage(result) {
     }
 
     const option = cbsSplitOption(options[index]);
+    const place = cbsOptionPlace(options, index);
     const selected =
-      cbsSelectInput(option, index, options.length) ||
-      cbsClickOptionElement(option);
+      cbsSelectInput(option, index, options.length, place) ||
+      cbsClickOptionElement(option, place);
 
     return selected
       ? { done: true, message: `Selected on the page: ${options[index]}` }
@@ -501,6 +842,15 @@ function showFloatingPanel(result) {
   );
 
   if (autoNote) content.appendChild(autoNote);
+
+  // Tell the user when the AI itself is not sure.
+  if (result?.success && !result.loading && /^(low|medium)/i.test(result.confidence || "")) {
+    const doubt = document.createElement("div");
+    doubt.id = "cbs-panel-confidence";
+    doubt.textContent = `${result.confidence} confidence — check this one yourself.`;
+    doubt.style.cssText = "margin-top:8px;font-size:12px;line-height:1.4;color:#fbbf24";
+    content.appendChild(doubt);
+  }
 
   const footer = document.createElement("div");
   footer.id = "cbs-panel-footer";

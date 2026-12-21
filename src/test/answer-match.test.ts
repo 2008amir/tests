@@ -38,4 +38,21 @@ describe("cbsMatchOption", () => {
     expect(cbsMatchOption("Ibadan", OPTIONS)).toBe(-1);
     expect(cbsMatchOption("Either Kano or Lagos", OPTIONS)).toBe(-1);
   });
+
+  it("keeps the letter and the text together when two options share a text", () => {
+    expect(cbsMatchOption("B. Same", ["A. Same", "B. Same"])).toBe(1);
+    expect(cbsMatchOption("(B) Same", ["A. Same", "B. Same"])).toBe(1);
+    expect(cbsMatchOption("Same", ["A. Same", "B. Same"])).toBe(-1);
+  });
+
+  it("selects nothing when the letter and the text point to different options", () => {
+    expect(cbsMatchOption("B. Kano", OPTIONS)).toBe(-1);
+  });
+
+  it("does not confuse a one-letter option text with an option letter", () => {
+    const letters = ["A. T", "B. L", "C. E", "D. S"];
+    expect(cbsMatchOption("A. T", letters)).toBe(0);
+    expect(cbsMatchOption("C. E", letters)).toBe(2);
+    expect(cbsMatchOption("E", letters)).toBe(2);
+  });
 });
