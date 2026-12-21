@@ -1,0 +1,98 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>CBS-quiz-answers</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+
+<body>
+  <main class="app">
+
+    <header class="header">
+      <div class="brand">
+        <div class="logo">CB</div>
+        <div>
+          <h1>CBS Quiz Answers</h1>
+          <p>Powered by CodeBreakers</p>
+        </div>
+      </div>
+      <span class="status" id="status">Ready</span>
+    </header>
+
+    <section class="welcome">
+      <h2>Your AI Study Assistant</h2>
+      <p>Detect a practice question, analyse it and understand the answer.</p>
+    </section>
+
+    <section class="controls">
+      <button id="analyzeBtn" class="primary-btn">
+        Analyse Current Page
+      </button>
+
+      <button id="clearBtn" class="secondary-btn">
+        Clear
+      </button>
+    </section>
+
+    <section class="question-section">
+      <div class="section-heading">
+        <h3>Detected Question</h3>
+        <span id="questionType" class="tag">Not detected</span>
+      </div>
+
+      <div id="question" class="question-box">
+        No question detected yet. Right-click a practice question and select
+        "Solve CBS-quiz-answers", or use the keyboard shortcut.
+      </div>
+
+      <div id="optionsContainer" class="options"></div>
+    </section>
+
+    <section class="ai-section">
+      <h3>AI Settings</h3>
+
+      <label for="provider">AI Provider</label>
+      <select id="provider">
+        <option value="multi">Multi-provider</option>
+        <option value="gemini">Google Gemini</option>
+        <option value="openai">OpenAI</option>
+        <option value="openrouter">OpenRouter</option>
+        <option value="groq">Groq</option>
+      </select>
+
+      <button id="solveBtn" class="primary-btn" disabled>
+        Generate Answer
+      </button>
+    </section>
+
+    <section class="answer-section">
+      <div class="section-heading">
+        <h3>Suggested Answer</h3>
+        <span id="confidence" class="tag">Awaiting AI</span>
+      </div>
+
+      <div id="answer" class="answer-box">
+        Your suggested answer will appear here.
+      </div>
+
+      <h3>Explanation</h3>
+      <div id="explanation" class="answer-box explanation">
+        An explanation will appear here to help you understand the topic.
+      </div>
+    </section>
+
+    <div id="error" class="error hidden"></div>
+
+    <footer>
+      <span>CodeBreakers</span>
+      <span>Version 1.0.0</span>
+    </footer>
+
+  </main>
+
+  <script src="popup.js"></script>
+</body>
+</html>
