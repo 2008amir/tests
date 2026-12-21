@@ -60,6 +60,10 @@ async function solveActiveTab(tabId) {
     }
   });
 
+  // Retrieve saved provider.
+  const saved = await chrome.storage.local.get("selectedProvider");
+  const provider = saved.selectedProvider || "gemini";
+
   // Request the AI answer.
   const response = await fetch(CBS_API_URL, {
     method: "POST",
@@ -69,7 +73,8 @@ async function solveActiveTab(tabId) {
     body: JSON.stringify({
       question: detected.question,
       options: detected.options || [],
-      type: detected.type || "unknown"
+      type: detected.type || "unknown",
+      provider
     })
   });
 

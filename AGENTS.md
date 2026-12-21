@@ -35,3 +35,4 @@ use the editor.
 - After any change to the extension, rebuild `public/cbs-quiz-answers.zip` from that folder (without `test.html`). Why: the site's download button serves that file.
 - The extension calls `src/routes/api/public/solve.ts`; the web page calls the `solveQuiz` server function; both share `src/lib/solve.server.ts` and the rules in `src/lib/quiz.ts`. Why: one answer pipeline for both callers.
 - `CBS-quiz-backend/` is the retired local Express server, kept for reference only; do not extend it.
+- AI answers come from the providers' own APIs (Gemini, OpenAI, OpenRouter, Groq) with keys in project secrets named `<PROVIDER>_API_KEY`; optional `<PROVIDER>_MODEL` overrides the model. Do not route answers through the Lovable AI Gateway. Why: the user chose their own provider keys.

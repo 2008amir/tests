@@ -1,9 +1,13 @@
 // Shared, browser-safe rules for a question sent to the solver.
 
+export const PROVIDERS = ["multi", "gemini", "openai", "openrouter", "groq"] as const;
+export type Provider = (typeof PROVIDERS)[number];
+
 export type SolveInput = {
   question: string;
   options: string[];
   type: string;
+  provider: Provider;
 };
 
 export type ParsedSolveInput = { ok: true; input: SolveInput } | { ok: false; error: string };
@@ -17,6 +21,10 @@ export const MAX_QUESTION_LENGTH = 6000;
 export const MAX_OPTIONS = 20;
 export const MAX_OPTION_LENGTH = 500;
 
+function isProvider(value: unknown): value is Provider {
+  return typeof value === "string" && (PROVIDERS as readonly string[]).includes(value);
+}
+
 export function parseSolveInput(body: unknown): ParsedSolveInput {
   if (typeof body !== "object" || body === null) {
     return { ok: false, error: "A valid question is required." };
@@ -26,6 +34,7 @@ export function parseSolveInput(body: unknown): ParsedSolveInput {
   const question = record["question"];
   const options = record["options"] ?? [];
   const type = record["type"];
+  const provider = record["provider"] ?? "multi";
 
   if (typeof question !== "string" || question.trim().length < MIN_QUESTION_LENGTH) {
     return { ok: false, error: "A valid question is required." };
@@ -43,12 +52,17 @@ export function parseSolveInput(body: unknown): ParsedSolveInput {
     return { ok: false, error: "Invalid answer options." };
   }
 
+  if (!isProvider(provider)) {
+    return { ok: false, error: "Unsupported AI provider." };
+  }
+
   return {
     ok: true,
     input: {
       question: question.trim(),
       options: options as string[],
       type: typeof type === "string" && type.length <= 40 ? type : "unknown",
+      provider,
     },
   };
 }

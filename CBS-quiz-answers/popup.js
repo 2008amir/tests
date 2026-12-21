@@ -13,8 +13,22 @@ const errorElement = document.getElementById("error");
 const analyzeBtn = document.getElementById("analyzeBtn");
 const solveBtn = document.getElementById("solveBtn");
 const clearBtn = document.getElementById("clearBtn");
+const providerSelect = document.getElementById("provider");
 
 let currentQuestion = null;
+// Load and remember the selected AI provider
+async function loadProviderPreference() {
+  const saved = await chrome.storage.local.get("selectedProvider");
+
+  providerSelect.value = saved.selectedProvider || "gemini";
+}
+
+providerSelect.addEventListener("change", async () => {
+  await chrome.storage.local.set({
+    selectedProvider: providerSelect.value
+  });
+});
+
 function showError(message) {
   errorElement.textContent = message;
   errorElement.classList.remove("hidden");
@@ -129,7 +143,8 @@ async function generateAnswer() {
       body: JSON.stringify({
         question: currentQuestion.question,
         options: currentQuestion.options || [],
-        type: currentQuestion.type
+        type: currentQuestion.type,
+        provider: providerSelect.value
       })
     });
 
@@ -154,14 +169,14 @@ async function generateAnswer() {
       result.explanation || "No explanation was returned.";
 
     confidenceElement.textContent =
-      `${result.confidence || "Not specified"} · Provider: ${result.provider || "Lovable AI"}`;
+      `${result.confidence || "Not specified"} · Provider: ${result.provider || providerSelect.value}`;
 
     setStatus("Complete");
 
   } catch (error) {
     answerElement.textContent = "Answer unavailable.";
     explanationElement.textContent =
-      "The answer service could not be reached. Check your internet connection and try again.";
+      "The answer service could not be reached, or this AI provider is not set up yet.";
 
     confidenceElement.textContent = "Unavailable";
 
@@ -203,4 +218,11 @@ async function clearResults() {
 analyzeBtn.addEventListener("click", analyzeCurrentPage);
 solveBtn.addEventListener("click", generateAnswer);
 clearBtn.addEventListener("click", clearResults);
+providerSelect.addEventListener("change", async () => {
+  await chrome.storage.local.set({
+    selectedProvider: providerSelect.value
+  });
+});
+
+loadProviderPreference();
 loadSavedQuestion();

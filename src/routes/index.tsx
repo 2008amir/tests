@@ -41,7 +41,12 @@ function Index() {
   const [downloadError, setDownloadError] = useState<string | null>(null);
 
   const mutation = useMutation({
-    mutationFn: (input: { question: string; options: string[]; type: string }) =>
+    mutationFn: (input: {
+      question: string;
+      options: string[];
+      type: string;
+      provider: "multi";
+    }) =>
       solve({ data: input }),
   });
 
@@ -58,6 +63,7 @@ function Index() {
       question,
       options: list,
       type: list.length >= 2 ? "multiple_choice" : "unknown",
+      provider: "multi",
     });
   }
 

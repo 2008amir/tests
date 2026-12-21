@@ -38,7 +38,18 @@ describe("parseSolveInput", () => {
         question: "What is the capital of France?",
         options: ["A. Paris", "B. Rome"],
         type: "multiple_choice",
+        provider: "multi",
       },
+    });
+  });
+
+  it("keeps a supported AI provider and rejects an unsupported one", () => {
+    const question = "What is the capital of France?";
+    const gemini = parseSolveInput({ question, provider: "gemini" });
+    expect(gemini.ok && gemini.input.provider).toBe("gemini");
+    expect(parseSolveInput({ question, provider: "lovable" })).toEqual({
+      ok: false,
+      error: "Unsupported AI provider.",
     });
   });
 });
