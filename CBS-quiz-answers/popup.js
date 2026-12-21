@@ -224,5 +224,16 @@ providerSelect.addEventListener("change", async () => {
   });
 });
 
+// Show the question that is on the page now; the saved one may be from an earlier question.
+async function loadCurrentQuestion() {
+  await analyzeCurrentPage();
+
+  if (!currentQuestion) {
+    clearError();
+    setStatus("Ready");
+    await loadSavedQuestion();
+  }
+}
+
 loadProviderPreference();
-loadSavedQuestion();
+loadCurrentQuestion();
