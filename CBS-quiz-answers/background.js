@@ -201,3 +201,11 @@ chrome.runtime.onMessage.addListener(
     return false;
   }
 );
+
+// Signing out also drops a shortcut/menu request that is still loading.
+chrome.storage.onChanged.addListener((changes, area) => {
+  if (area === "local" && Object.entries(changes).some(([key, value]) => key.endsWith("-auth-token") && !value.newValue)) {
+    requestCount++;
+    activeController?.abort();
+  }
+});

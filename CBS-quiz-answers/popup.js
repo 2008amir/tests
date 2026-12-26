@@ -25,6 +25,7 @@ themeSelect.addEventListener("change", () => CBSTheme.set(themeSelect.value));
 let currentQuestion = null;
 let signedIn = false;
 let remaining = 0;
+let answerController = null;
 // Load and remember the selected AI provider
 async function loadProviderPreference() {
   const saved = await chrome.storage.local.get("selectedProvider");
@@ -129,6 +130,7 @@ async function analyzeCurrentPage() {
 
 
 async function generateAnswer() {
+  try { await refreshUsage(); } catch (error) { showError(error.message); return; }
   if (!signedIn) { showError("Sign in before requesting answers."); return; }
   if (remaining <= 0) { showError("You have used your 15 free answers today. Resets at midnight UTC."); return; }
   if (!currentQuestion?.success) {
@@ -137,6 +139,8 @@ async function generateAnswer() {
   }
 
   clearError();
+  answerController?.abort();
+  answerController = new AbortController();
   solveBtn.disabled = true;
   solveBtn.textContent = "Generating...";
   setStatus("Connecting to AI...");
@@ -147,6 +151,7 @@ async function generateAnswer() {
 
   try {
     const response = await CBSAuth.apiFetch(CBS_API_URL, {
+      signal: answerController.signal,
       method: "POST",
       headers: {
         "Content-Type": "application/json"
@@ -173,6 +178,7 @@ async function generateAnswer() {
       );
     }
 
+    if (!signedIn || answerController.signal.aborted) return;
     answerElement.textContent =
       result.answer || "No answer was returned.";
 
@@ -186,6 +192,7 @@ async function generateAnswer() {
     setStatus("Complete");
 
   } catch (error) {
+    if (error.name === "AbortError" || !signedIn) return;
     answerElement.textContent = "Answer unavailable.";
     explanationElement.textContent =
       "The answer service could not be reached, or this AI provider is not set up yet.";
@@ -327,6 +334,7 @@ async function refreshUsage() {
 async function initializeAccount() {
   try {
     const session = await CBSAuth.session();
+    if (!session) answerController?.abort();
     signedIn = !!session;
     authSection.classList.toggle("hidden", signedIn);
     signedInSection.classList.toggle("hidden", !signedIn);
@@ -340,10 +348,15 @@ async function initializeAccount() {
   } catch (error) { showError(error.message); }
 }
 document.getElementById("signOutBtn").addEventListener("click", async () => {
+  answerController?.abort();
   const { error } = await CBSAuth.client.auth.signOut({ scope: "local" });
   if (error) { showError(error.message); return; }
   await clearResults();
   authForm.reset();
+  authForm.classList.add("hidden");
+  document.getElementById("authChoices").classList.remove("hidden");
+  authTitle.textContent = "Welcome to CBS Quiz Answers";
+  authMessage.textContent = "";
   await initializeAccount();
 });
 chrome.storage.onChanged.addListener((changes, area) => {
@@ -352,3 +365,5 @@ chrome.storage.onChanged.addListener((changes, area) => {
 });
 
 initializeAccount();
+
+window.addEventListener("focus", () => { if (signedIn) void refreshUsage().catch(error => showError(error.message)); });
