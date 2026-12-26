@@ -234,3 +234,21 @@ footer {
 .question-tools button { padding: 6px 8px; font-size: 10px; }
 body, .ai-section, .question-section, .answer-section { backdrop-filter: var(--cbs-blur); }
 button:focus-visible, select:focus-visible { outline: 2px solid var(--cbs-accent); outline-offset: 2px; }
+
+.auth-section { margin-top: 24px; padding: 18px; border: 1px solid var(--cbs-border); border-radius: 12px; background: var(--cbs-card); }
+.auth-section h2 { font-size: 20px; margin: 0 0 10px; }
+.auth-section p, .account-email { font-size: 12px; line-height: 1.5; color: var(--cbs-muted); }
+.auth-section label { display: block; margin: 14px 0 7px; font-size: 12px; }
+.auth-section input { width: 100%; border: 1px solid var(--cbs-border); background: var(--cbs-inset); color: var(--cbs-text); padding: 12px; border-radius: 8px; font: inherit; font-size: 13px; }
+.auth-section form > button { width: 100%; margin-top: 16px; }
+.auth-links { display: flex; gap: 8px; justify-content: space-between; margin-top: 10px; }
+.link-btn { background: transparent; color: var(--cbs-accent); font-size: 11px; padding: 8px 0; }
+.usage-section { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 8px; margin-top: 22px; padding: 14px; background: var(--cbs-card); border: 1px solid var(--cbs-border); border-radius: 12px; }
+.usage-section div { display: flex; flex-direction: column; gap: 7px; text-align: center; }
+.usage-section strong { color: var(--cbs-accent); font-size: 24px; }
+.usage-section span { font-size: 10px; color: var(--cbs-muted); }
+.usage-section p { grid-column: 1/-1; font-size: 10px; text-align: center; color: var(--cbs-muted); margin: 7px 0 0; }
+.header { flex-wrap: wrap; }
+.header-tools { margin-left: auto; }
+#signOutBtn { padding: 6px; font-size: 10px; }
+input:focus-visible { outline: 2px solid var(--cbs-accent); outline-offset: 2px; }

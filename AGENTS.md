@@ -36,3 +36,6 @@ use the editor.
 - The extension calls `src/routes/api/public/solve.ts`; the web page calls the `solveQuiz` server function; both share `src/lib/solve.server.ts` and the rules in `src/lib/quiz.ts`. Why: one answer pipeline for both callers.
 - `CBS-quiz-backend/` is the retired local Express server, kept for reference only; do not extend it.
 - AI answers come from the providers' own APIs (Gemini, OpenAI, OpenRouter, Groq) with keys in project secrets named `<PROVIDER>_API_KEY`; optional `<PROVIDER>_MODEL` overrides the model. Do not route answers through the Lovable AI Gateway. Why: the user chose their own provider keys.
+
+- App-owned email accounts use Lovable Cloud Auth; the extension bundles its SDK locally with chrome.storage.local session storage. Why: Manifest V3 disallows remotely hosted executable code.
+- All answer entry points authenticate the caller and use accounts.server.ts for atomic server-owned reservations; only successful answers count, daily boundaries are UTC, and clients cannot modify counts. Why: popup, shortcuts and website must share one enforced allowance.

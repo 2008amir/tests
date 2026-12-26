@@ -1,15 +1,10 @@
 import { createFileRoute } from "@tanstack/react-router";
 
 import { parseSolveInput } from "@/lib/quiz";
-import { solveQuestion } from "@/lib/solve.server";
+import { ACCOUNT_CORS, AccountError, requireAccount, solveForAccount } from "@/lib/accounts.server";
 
 // Called by the CBS Quiz Answers Chrome extension, which runs on other origins.
-const CORS_HEADERS = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Methods": "POST, OPTIONS",
-  "Access-Control-Allow-Headers": "Content-Type",
-  "Access-Control-Max-Age": "86400",
-} as const;
+const CORS_HEADERS = ACCOUNT_CORS;
 
 function json(body: unknown, status: number): Response {
   return new Response(JSON.stringify(body), {
@@ -24,6 +19,9 @@ export const Route = createFileRoute("/api/public/solve")({
       OPTIONS: async () => new Response(null, { status: 204, headers: CORS_HEADERS }),
 
       POST: async ({ request }) => {
+        let userId: string;
+        try { userId = await requireAccount(request); }
+        catch (error) { return json({ success: false, error: error instanceof AccountError ? error.message : "Sign in to request answers." }, error instanceof AccountError ? error.status : 503); }
         let body: unknown;
         try {
           body = await request.json();
@@ -36,8 +34,12 @@ export const Route = createFileRoute("/api/public/solve")({
           return json({ success: false, error: parsed.error }, 400);
         }
 
-        const result = await solveQuestion(parsed.input, request.signal);
-        return json(result, result.success ? 200 : 502);
+        try {
+          const result = await solveForAccount(userId, parsed.input, request.signal);
+          return json(result, result.success ? 200 : "status" in result ? result.status : 502);
+        } catch (error) {
+          return json({ success: false, error: error instanceof AccountError ? error.message : "Answer service unavailable." }, error instanceof AccountError ? error.status : 503);
+        }
       },
     },
   },

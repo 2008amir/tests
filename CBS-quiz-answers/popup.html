@@ -25,14 +25,43 @@
           <option value="light">Light</option>
           <option value="glass">Glass</option>
         </select>
-        <span class="status" id="status">Ready</span>
+        <button id="signOutBtn" class="secondary-btn hidden">Sign out</button>
+        <span class="status" id="status">Sign in</span>
       </div>
     </header>
 
-    <section class="welcome">
-      <h2>Your AI Study Assistant</h2>
-      <p>Detect a practice question, analyse it and understand the answer.</p>
+    <section id="authSection" class="auth-section">
+      <h2 id="authTitle">Welcome to CBS Quiz Answers</h2>
+      <p>Sign in to unlock 15 free answers every day.</p>
+      <div id="authChoices" class="controls">
+        <button id="loginChoice" class="primary-btn">Login</button>
+        <button id="signupChoice" class="secondary-btn">Sign up</button>
+      </div>
+      <form id="authForm" class="hidden">
+        <label for="authEmail">Email</label>
+        <input id="authEmail" type="email" autocomplete="email" required>
+        <div id="passwordField">
+          <label for="authPassword">Password</label>
+          <input id="authPassword" type="password" autocomplete="current-password" minlength="8" required>
+        </div>
+        <button id="authSubmit" class="primary-btn" type="submit">Login</button>
+        <div class="auth-links">
+          <button id="authSwitch" type="button" class="link-btn">Sign up</button>
+          <button id="forgotPassword" type="button" class="link-btn">Forgot password?</button>
+          <button id="authBack" type="button" class="link-btn">Back</button>
+        </div>
+      </form>
+      <p id="authMessage" role="status"></p>
     </section>
+
+    <div id="signedInSection" class="hidden">
+    <section class="usage-section">
+      <div><strong id="remainingAnswers">—</strong><span>Remaining answers</span></div>
+      <div><strong id="answersToday">—</strong><span>Total answers today</span></div>
+      <div><strong id="answersTotal">—</strong><span>Total answers</span></div>
+      <p>15 free answers daily · Resets at midnight UTC</p>
+    </section>
+    <p id="accountEmail" class="account-email"></p>
 
     <section class="ai-section">
       <h3>AI Settings</h3>
@@ -91,17 +120,20 @@
       </div>
     </section>
 
+    </div>
+
     <div id="error" class="error hidden"></div>
 
     <footer>
       <span>CodeBreakers</span>
-      <span>Version 1.4.0</span>
+      <span>Version 1.5.0</span>
     </footer>
 
   </main>
 
   <script src="config.js"></script>
   <script src="theme.js"></script>
+  <script src="auth-client.js"></script>
   <script src="popup.js"></script>
 </body>
 </html>

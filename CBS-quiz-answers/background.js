@@ -1,6 +1,6 @@
 
 const MENU_ID = "cbs-solve-quiz";
-importScripts("config.js"); // defines CBS_API_URL
+importScripts("config.js", "auth-client.js"); // defines CBS_API_URL
 
 // Create the right-click menu.
 chrome.runtime.onInstalled.addListener(() => {
@@ -48,6 +48,10 @@ async function solveActiveTab(tabId) {
   const controller = new AbortController();
   activeController = controller;
 
+  if (!(await CBSAuth.session())) {
+    await showError(tabId, "Sign in to the extension before requesting answers.");
+    return;
+  }
   // Detect the question first.
   const detected = await chrome.tabs.sendMessage(tabId, {
     action: "ANALYZE_QUIZ"
@@ -82,7 +86,7 @@ async function solveActiveTab(tabId) {
   let result;
 
   try {
-    response = await fetch(CBS_API_URL, {
+    response = await CBSAuth.apiFetch(CBS_API_URL, {
       method: "POST",
       headers: {
         "Content-Type": "application/json"

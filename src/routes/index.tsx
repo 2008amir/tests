@@ -2,8 +2,9 @@ import { useMutation } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { Download, Loader2, Sparkles } from "lucide-react";
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 
+import { AccountAccess, useAccount } from "@/components/account-access";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -35,6 +36,7 @@ const INSTALL_STEPS = [
 ];
 
 function Index() {
+  const { user } = useAccount();
   const solve = useServerFn(solveQuiz);
   const [question, setQuestion] = useState("");
   const [options, setOptions] = useState("");
@@ -50,11 +52,13 @@ function Index() {
       solve({ data: input }),
   });
 
+  useEffect(() => { mutation.reset(); }, [user?.id]);
+
   const tooShort = question.trim().length < 8;
 
   function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (tooShort || mutation.isPending) return;
+    if (!user || tooShort || mutation.isPending) return;
     const list = options
       .split("\n")
       .map((line) => line.trim())
@@ -117,6 +121,7 @@ function Index() {
         <div className="grid gap-6 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
           <section className="rounded-2xl border border-border bg-card p-5 sm:p-6">
             <h2 className="font-display text-lg font-bold">Try a question</h2>
+            <AccountAccess />
             <form onSubmit={onSubmit} className="mt-4 space-y-4">
               <div className="space-y-2">
                 <Label htmlFor="question">Question</Label>
@@ -139,7 +144,7 @@ function Index() {
                   rows={4}
                 />
               </div>
-              <Button type="submit" disabled={tooShort || mutation.isPending} className="w-full">
+              <Button type="submit" disabled={!user || tooShort || mutation.isPending} className="w-full">
                 {mutation.isPending ? (
                   <Loader2 className="animate-spin" aria-hidden />
                 ) : (

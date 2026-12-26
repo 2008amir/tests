@@ -10,11 +10,23 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as ResetPasswordRouteImport } from './routes/reset-password'
+import { Route as ApiPublicAccountRouteImport } from './routes/api/public/account'
 import { Route as ApiPublicSolveRouteImport } from './routes/api/public/solve'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ResetPasswordRoute = ResetPasswordRouteImport.update({
+  id: '/reset-password',
+  path: '/reset-password',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiPublicAccountRoute = ApiPublicAccountRouteImport.update({
+  id: '/api/public/account',
+  path: '/api/public/account',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiPublicSolveRoute = ApiPublicSolveRouteImport.update({
@@ -25,27 +37,41 @@ const ApiPublicSolveRoute = ApiPublicSolveRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/reset-password': typeof ResetPasswordRoute
+  '/api/public/account': typeof ApiPublicAccountRoute
   '/api/public/solve': typeof ApiPublicSolveRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/reset-password': typeof ResetPasswordRoute
+  '/api/public/account': typeof ApiPublicAccountRoute
   '/api/public/solve': typeof ApiPublicSolveRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/reset-password': typeof ResetPasswordRoute
+  '/api/public/account': typeof ApiPublicAccountRoute
   '/api/public/solve': typeof ApiPublicSolveRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/api/public/solve'
+  fullPaths:
+    '/' | '/reset-password' | '/api/public/account' | '/api/public/solve'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/api/public/solve'
-  id: '__root__' | '/' | '/api/public/solve'
+  to: '/' | '/reset-password' | '/api/public/account' | '/api/public/solve'
+  id:
+    | '__root__'
+    | '/'
+    | '/reset-password'
+    | '/api/public/account'
+    | '/api/public/solve'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  ResetPasswordRoute: typeof ResetPasswordRoute
+  ApiPublicAccountRoute: typeof ApiPublicAccountRoute
   ApiPublicSolveRoute: typeof ApiPublicSolveRoute
 }
 
@@ -56,6 +82,20 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/reset-password': {
+      id: '/reset-password'
+      path: '/reset-password'
+      fullPath: '/reset-password'
+      preLoaderRoute: typeof ResetPasswordRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/account': {
+      id: '/api/public/account'
+      path: '/api/public/account'
+      fullPath: '/api/public/account'
+      preLoaderRoute: typeof ApiPublicAccountRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/public/solve': {
@@ -70,6 +110,8 @@ declare module '@tanstack/react-router' {
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  ResetPasswordRoute: ResetPasswordRoute,
+  ApiPublicAccountRoute: ApiPublicAccountRoute,
   ApiPublicSolveRoute: ApiPublicSolveRoute,
 }
 export const routeTree = rootRouteImport

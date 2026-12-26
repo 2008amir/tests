@@ -1,8 +1,7 @@
-
 {
   "manifest_version": 3,
   "name": "CBS-quiz-answers",
-  "version": "1.4.0",
+  "version": "1.5.0",
   "description": "AI-powered quiz practice assistant by CodeBreakers.",
   "permissions": [
     "contextMenus",
@@ -11,23 +10,22 @@
     "storage"
   ],
   "host_permissions": [
-    "https://*.lovable.app/*"
+    "https://*.lovable.app/*",
+    "https://c--ff2db7a0-c347-4450-907b-800d6045fba9-prod.lovable.cloud/*"
   ],
   "icons": {
-  "16": "assets/favicon.png",
-  "32": "assets/favicon.png",
-  "48": "assets/favicon.png",
-  "128": "assets/favicon.png"
-},
+    "16": "assets/favicon.png",
+    "32": "assets/favicon.png",
+    "48": "assets/favicon.png",
+    "128": "assets/favicon.png"
+  },
   "background": {
     "service_worker": "background.js"
   },
   "action": {
     "default_title": "CBS-quiz-answers",
     "default_popup": "popup.html"
-    
   },
-
   "commands": {
     "solve-quiz": {
       "suggested_key": {
@@ -38,8 +36,15 @@
   },
   "content_scripts": [
     {
-      "matches": ["http://*/*", "https://*/*"],
-      "js": ["theme.js", "answer-match.js", "content.js"],
+      "matches": [
+        "http://*/*",
+        "https://*/*"
+      ],
+      "js": [
+        "theme.js",
+        "answer-match.js",
+        "content.js"
+      ],
       "run_at": "document_idle"
     }
   ]

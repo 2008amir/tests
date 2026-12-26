@@ -23,6 +23,8 @@ CBSTheme.subscribe(theme => {
 themeSelect.addEventListener("change", () => CBSTheme.set(themeSelect.value));
 
 let currentQuestion = null;
+let signedIn = false;
+let remaining = 0;
 // Load and remember the selected AI provider
 async function loadProviderPreference() {
   const saved = await chrome.storage.local.get("selectedProvider");
@@ -75,7 +77,7 @@ function renderQuestion(data) {
     optionsContainer.appendChild(element);
   });
 
-  solveBtn.disabled = false;
+  solveBtn.disabled = !signedIn || remaining <= 0;
   setStatus("Question detected");
 }
 
@@ -127,6 +129,8 @@ async function analyzeCurrentPage() {
 
 
 async function generateAnswer() {
+  if (!signedIn) { showError("Sign in before requesting answers."); return; }
+  if (remaining <= 0) { showError("You have used your 15 free answers today. Resets at midnight UTC."); return; }
   if (!currentQuestion?.success) {
     showError("Detect a question before generating an answer.");
     return;
@@ -142,7 +146,7 @@ async function generateAnswer() {
   confidenceElement.textContent = "Processing";
 
   try {
-    const response = await fetch(CBS_API_URL, {
+    const response = await CBSAuth.apiFetch(CBS_API_URL, {
       method: "POST",
       headers: {
         "Content-Type": "application/json"
@@ -178,6 +182,7 @@ async function generateAnswer() {
     confidenceElement.textContent =
       `${result.confidence || "Not specified"} · Provider: ${result.provider || providerSelect.value}`;
 
+    if (result.usage) renderUsage(result.usage);
     setStatus("Complete");
 
   } catch (error) {
@@ -191,7 +196,8 @@ async function generateAnswer() {
     setStatus("AI unavailable");
 
   } finally {
-    solveBtn.disabled = !currentQuestion?.success;
+    await refreshUsage().catch(() => {});
+    solveBtn.disabled = !signedIn || remaining <= 0 || !currentQuestion?.success;
     solveBtn.textContent = "Generate Answer";
   }
 }
@@ -243,4 +249,106 @@ async function loadCurrentQuestion() {
 }
 
 loadProviderPreference();
-loadCurrentQuestion();
+
+
+const authSection = document.getElementById("authSection");
+const signedInSection = document.getElementById("signedInSection");
+const authForm = document.getElementById("authForm");
+const authMessage = document.getElementById("authMessage");
+const authTitle = document.getElementById("authTitle");
+const authSubmit = document.getElementById("authSubmit");
+const emailInput = document.getElementById("authEmail");
+const passwordInput = document.getElementById("authPassword");
+let authMode = "login";
+
+function showAuthMode(mode) {
+  authMode = mode;
+  clearError();
+  authMessage.textContent = "";
+  document.getElementById("authChoices").classList.add("hidden");
+  authForm.classList.remove("hidden");
+  authTitle.textContent = mode === "signup" ? "Create your account" : mode === "forgot" ? "Reset your password" : "Login";
+  authSubmit.textContent = mode === "signup" ? "Sign up" : mode === "forgot" ? "Send reset link" : "Login";
+  document.getElementById("passwordField").classList.toggle("hidden", mode === "forgot");
+  passwordInput.required = mode !== "forgot";
+  passwordInput.autocomplete = mode === "signup" ? "new-password" : "current-password";
+  document.getElementById("authSwitch").textContent = mode === "login" ? "Sign up" : "Login";
+  document.getElementById("forgotPassword").classList.toggle("hidden", mode !== "login");
+}
+document.getElementById("loginChoice").addEventListener("click", () => showAuthMode("login"));
+document.getElementById("signupChoice").addEventListener("click", () => showAuthMode("signup"));
+document.getElementById("authSwitch").addEventListener("click", () => showAuthMode(authMode === "login" ? "signup" : "login"));
+document.getElementById("forgotPassword").addEventListener("click", () => showAuthMode("forgot"));
+document.getElementById("authBack").addEventListener("click", () => {
+  authForm.classList.add("hidden");
+  document.getElementById("authChoices").classList.remove("hidden");
+  authTitle.textContent = "Welcome to CBS Quiz Answers";
+  authMessage.textContent = "";
+});
+authForm.addEventListener("submit", async event => {
+  event.preventDefault();
+  authSubmit.disabled = true;
+  clearError();
+  try {
+    const credentials = { email: emailInput.value.trim(), password: passwordInput.value };
+    if (authMode === "forgot") {
+      const { error } = await CBSAuth.client.auth.resetPasswordForEmail(credentials.email, { redirectTo: `${CBS_SERVER_URL}/reset-password` });
+      if (error) throw error;
+      authMessage.textContent = "If an account exists for this email, you will receive a password reset link. Open it to choose a new password, then log in here.";
+    } else if (authMode === "signup") {
+      const { data, error } = await CBSAuth.client.auth.signUp({ ...credentials, options: { emailRedirectTo: CBS_SERVER_URL } });
+      if (error) throw error;
+      passwordInput.value = "";
+      if (!data.session) authMessage.textContent = "Check your email to confirm your account, then return here and log in.";
+      else await initializeAccount();
+    } else {
+      const { error } = await CBSAuth.client.auth.signInWithPassword(credentials);
+      if (error) throw error;
+      passwordInput.value = "";
+      await initializeAccount();
+    }
+  } catch (error) { showError(error.message || "Unable to sign in. Please try again."); }
+  finally { authSubmit.disabled = false; }
+});
+function renderUsage(usage) {
+  remaining = Number(usage.remaining || 0);
+  document.getElementById("remainingAnswers").textContent = remaining;
+  document.getElementById("answersToday").textContent = usage.today;
+  document.getElementById("answersTotal").textContent = usage.total;
+  solveBtn.disabled = !signedIn || remaining <= 0 || !currentQuestion?.success;
+}
+async function refreshUsage() {
+  if (!signedIn) return;
+  const response = await CBSAuth.apiFetch(`${CBS_SERVER_URL}/api/public/account`);
+  const result = await response.json();
+  if (!response.ok || !result.success) { remaining = 0; solveBtn.disabled = true; throw new Error(result.error || "Unable to load answer counts."); }
+  renderUsage(result.usage);
+}
+async function initializeAccount() {
+  try {
+    const session = await CBSAuth.session();
+    signedIn = !!session;
+    authSection.classList.toggle("hidden", signedIn);
+    signedInSection.classList.toggle("hidden", !signedIn);
+    document.getElementById("signOutBtn").classList.toggle("hidden", !signedIn);
+    setStatus(signedIn ? "Ready" : "Sign in");
+    if (signedIn) {
+      document.getElementById("accountEmail").textContent = session.user.email || "";
+      await refreshUsage();
+      await loadCurrentQuestion();
+    } else { remaining = 0; solveBtn.disabled = true; }
+  } catch (error) { showError(error.message); }
+}
+document.getElementById("signOutBtn").addEventListener("click", async () => {
+  const { error } = await CBSAuth.client.auth.signOut({ scope: "local" });
+  if (error) { showError(error.message); return; }
+  await clearResults();
+  authForm.reset();
+  await initializeAccount();
+});
+chrome.storage.onChanged.addListener((changes, area) => {
+  if (area === "local" && changes.lastResult && signedIn) void refreshUsage().catch(error => showError(error.message));
+  if (area === "local" && Object.keys(changes).some(key => key.endsWith("-auth-token"))) void initializeAccount();
+});
+
+initializeAccount();

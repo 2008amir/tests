@@ -1,12 +1,14 @@
 import { createServerFn } from "@tanstack/react-start";
 
 import { parseSolveInput } from "./quiz";
-import { solveQuestion } from "./solve.server";
+import { solveForAccount } from "./accounts.server";
+import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
 export const solveQuiz = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
   .inputValidator((data: unknown) => {
     const parsed = parseSolveInput(data);
     if (!parsed.ok) throw new Error(parsed.error);
     return parsed.input;
   })
-  .handler(async ({ data }) => solveQuestion(data));
+  .handler(async ({ data, context }) => solveForAccount(context.userId, data));
