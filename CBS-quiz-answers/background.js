@@ -216,6 +216,8 @@ chrome.runtime.onMessage.addListener(
             if (!session || typeof session.access_token !== 'string' || typeof session.refresh_token !== 'string') throw new Error('Invalid session.');
             const verified = await CBSAuth.client.auth.getUser(session.access_token);
             if (verified.error || !verified.data.user) throw new Error('Invalid session.');
+            const current = await CBSAuth.session();
+            if (current?.access_token === session.access_token && current?.refresh_token === session.refresh_token) { sendResponse({ success: true }); return; }
             const { error } = await CBSAuth.client.auth.setSession(session);
             if (error) throw error;
           }

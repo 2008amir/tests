@@ -14,8 +14,7 @@ export function SharedLogin() {
       if (tokens && typeof tokens.access_token === 'string' && typeof tokens.refresh_token === 'string') {
         const { data } = await supabase.auth.getSession();
         if (!active) return;
-        if (!data.session) { syncing = true; await supabase.auth.setSession(tokens); syncing = false; }
-        else post('SET_SESSION', { access_token: data.session.access_token, refresh_token: data.session.refresh_token });
+        if (data.session?.access_token !== tokens.access_token || data.session?.refresh_token !== tokens.refresh_token) { syncing = true; try { await supabase.auth.setSession(tokens); } finally { syncing = false; } }
       } else if (event.data.action === 'SIGNED_OUT') { syncing = true; await supabase.auth.signOut({ scope: 'local' }); syncing = false; }
     };
     window.addEventListener('message', receive);
@@ -25,8 +24,9 @@ export function SharedLogin() {
         if (session) post('SET_SESSION', { access_token: session.access_token, refresh_token: session.refresh_token });
       } else if (event === 'SIGNED_OUT') post('SET_SESSION', null);
     });
-    void supabase.auth.getSession().then(({ data }) => { if (!active) return; if (data.session) post('SET_SESSION', { access_token: data.session.access_token, refresh_token: data.session.refresh_token }); else post('GET_SESSION'); });
-    const ready = (event: MessageEvent) => { if (event.source === window && event.origin === window.location.origin && event.data?.channel === 'cbs-account-ready') post('GET_SESSION'); };
+    const announce = () => { void supabase.auth.getSession().then(({ data }) => { if (!active) return; if (data.session) post('SET_SESSION', { access_token: data.session.access_token, refresh_token: data.session.refresh_token }); else post('GET_SESSION'); }); };
+    announce();
+    const ready = (event: MessageEvent) => { if (event.source === window && event.origin === window.location.origin && event.data?.channel === 'cbs-account-ready') announce(); };
     window.addEventListener('message', ready);
     return () => { active = false; subscription.unsubscribe(); window.removeEventListener('message', receive); window.removeEventListener('message', ready); };
   }, []);

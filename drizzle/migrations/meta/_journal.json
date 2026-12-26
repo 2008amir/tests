@@ -29,6 +29,13 @@
       "when": 1798324580159,
       "tag": "0003_member_referral_first_answer_rewards",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1798325450901,
+      "tag": "0004_fix_member_referral_account_age",
+      "breakpoints": true
     }
   ]
 }

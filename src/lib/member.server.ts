@@ -16,7 +16,7 @@ async function claimReferral(userId: string) {
   if (!code) return;
   const { supabaseAdmin } = await import('@/integrations/supabase/client.server');
   const { error } = await supabaseAdmin.rpc('claim_member_referral', { p_user_id: userId, p_code: code });
-  if (error) throw new Error('Your referral could not be saved. Please retry.');
+  if (error) { console.error('Referral attribution failed:', error.code, error.message); throw new Error('Your referral could not be saved. Please retry.'); }
   deleteCookie('cbs-referral', cookieOptions);
 }
 export async function memberSnapshot(userId: string, client: SupabaseClient<Database>) {
