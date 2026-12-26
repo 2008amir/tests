@@ -29,18 +29,18 @@ describe('signed-out extension answer requests', () => {
     const app = setup();
     await app[action]();
     expect(app.sendMessage).toHaveBeenCalledExactlyOnceWith(1, {
-      action: 'SHOW_ANSWER_PANEL', result: { success: false, signInRequired: true, error: 'Sign in to continue using', providerName: 'Google Gemini' }
+      action: 'SHOW_ANSWER_PANEL', result: { success: false, signInRequired: true, error: 'Sign in to continue using', solverName: 'CBS Quiz Answers' }
     });
     expect(app.apiFetch).not.toHaveBeenCalled();
   });
-  it.each([['openai', 'OpenAI'], ['openrouter', 'OpenRouter'], ['groq', 'Groq'], ['multi', 'Multi-provider']])('names the selected %s provider', async (provider, name) => {
+  it.each(['openai', 'openrouter', 'groq', 'multi'])('shows the quiz solver name even when %s is selected', async provider => {
     const app = setup(provider);
     await app.shortcut();
-    expect(app.sendMessage).toHaveBeenCalledWith(1, expect.objectContaining({ result: expect.objectContaining({ providerName: name }) }));
+    expect(app.sendMessage).toHaveBeenCalledWith(1, expect.objectContaining({ result: expect.objectContaining({ solverName: 'CBS Quiz Answers' }) }));
   });
   it('shows the same prompt when the server rejects an expired session', async () => {
     const app = setup('gemini', true, 401);
     await app.shortcut();
-    expect(app.sendMessage).toHaveBeenLastCalledWith(1, expect.objectContaining({ result: expect.objectContaining({ signInRequired: true, providerName: 'Google Gemini' }) }));
+    expect(app.sendMessage).toHaveBeenLastCalledWith(1, expect.objectContaining({ result: expect.objectContaining({ signInRequired: true, solverName: 'CBS Quiz Answers' }) }));
   });
 });

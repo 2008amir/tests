@@ -826,9 +826,9 @@ function showFloatingPanel(result) {
     error.textContent = result?.error || "Unable to find the answer.";
     answer.appendChild(error);
     if (result?.signInRequired) {
-      const provider = document.createElement("div");
-      provider.textContent = result.providerName || "Google Gemini";
-      answer.appendChild(provider);
+      const solver = document.createElement("div");
+      solver.textContent = result.solverName || "CBS Quiz Answers";
+      answer.appendChild(solver);
     }
   } else {
     answer.textContent = result.answer || "No answer returned.";

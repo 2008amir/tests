@@ -30,15 +30,14 @@ async function showError(tabId, message) {
   }
 }
 
-async function showSignInRequired(tabId, provider) {
-  const names = { gemini: "Google Gemini", openai: "OpenAI", openrouter: "OpenRouter", groq: "Groq", multi: "Multi-provider" };
+async function showSignInRequired(tabId) {
   await chrome.tabs.sendMessage(tabId, {
     action: "SHOW_ANSWER_PANEL",
     result: {
       success: false,
       signInRequired: true,
       error: "Sign in to continue using",
-      providerName: names[provider] || names.gemini
+      solverName: "CBS Quiz Answers"
     }
   });
 }
@@ -66,7 +65,7 @@ async function solveActiveTab(tabId) {
   const session = await CBSAuth.session();
   if (isStale()) return;
   if (!session) {
-    await showSignInRequired(tabId, provider);
+    await showSignInRequired(tabId);
     return;
   }
   // Detect the question first.
@@ -129,7 +128,7 @@ async function solveActiveTab(tabId) {
   if (isStale()) return;
 
   if (response.status === 401) {
-    await showSignInRequired(tabId, provider);
+    await showSignInRequired(tabId);
     return;
   }
 

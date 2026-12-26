@@ -318,7 +318,10 @@ authForm.addEventListener("submit", async event => {
   finally { authSubmit.disabled = false; }
 });
 function renderUsage(usage) {
-  remaining = Number(usage.remaining || 0);
+  if (!usage || ![usage.remaining, usage.today, usage.total].every(value => Number.isInteger(value) && value >= 0)) {
+    throw new Error("Unable to load answer counts. Please try again.");
+  }
+  remaining = usage.remaining;
   document.getElementById("remainingAnswers").textContent = remaining;
   document.getElementById("answersToday").textContent = usage.today;
   document.getElementById("answersTotal").textContent = usage.total;
@@ -326,11 +329,32 @@ function renderUsage(usage) {
 }
 async function refreshUsage() {
   if (!signedIn) return;
-  const response = await CBSAuth.apiFetch(`${CBS_SERVER_URL}/api/public/account`);
-  const result = await response.json();
-  if (!response.ok || !result.success) { remaining = 0; solveBtn.disabled = true; throw new Error(result.error || "Unable to load answer counts."); }
-  renderUsage(result.usage);
+  const message = document.getElementById("usageMessage");
+  const button = document.getElementById("refreshUsageBtn");
+  button.disabled = true;
+  message.textContent = "Loading answer counts...";
+  try {
+    const response = await CBSAuth.apiFetch(`${CBS_SERVER_URL}/api/public/account`, { cache: "no-store" });
+    if (response.status === 404) throw new Error("Answer counts are not available on the published site yet. The site owner needs to publish the latest update.");
+    const result = await response.json().catch(() => { throw new Error("Unable to load answer counts. Please try again."); });
+    if (!response.ok || !result.success) throw new Error(result.error || "Unable to load answer counts.");
+    if (!signedIn) return;
+    renderUsage(result.usage);
+    message.textContent = "Answer counts are up to date.";
+  } catch (error) {
+    remaining = 0;
+    solveBtn.disabled = true;
+    for (const id of ["remainingAnswers", "answersToday", "answersTotal"]) document.getElementById(id).textContent = "Retry";
+    message.textContent = error.message || "Unable to load answer counts. Please try again.";
+    throw error;
+  } finally {
+    button.disabled = false;
+  }
 }
+document.getElementById("refreshUsageBtn").addEventListener("click", () => {
+  clearError();
+  void refreshUsage().catch(error => showError(error.message));
+});
 async function initializeAccount() {
   try {
     const session = await CBSAuth.session();
@@ -342,7 +366,7 @@ async function initializeAccount() {
     setStatus(signedIn ? "Ready" : "Sign in");
     if (signedIn) {
       document.getElementById("accountEmail").textContent = session.user.email || "";
-      await refreshUsage();
+      await refreshUsage().catch(error => showError(error.message));
       await loadCurrentQuestion();
     } else { remaining = 0; solveBtn.disabled = true; }
   } catch (error) { showError(error.message); }

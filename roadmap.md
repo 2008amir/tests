@@ -1,5 +1,9 @@
 # Current tasks
 
+- [x] Use CBS Quiz Answers, not the AI provider name, in the signed-out answer prompt.
+- [x] Verify current answer counts and clear failure/retry display in the popup. A real temporary account loaded 15/0/0; a stubbed successful-answer response verified 14/1/1 because Gemini reported a usage limit during the live answer check.
+- [ ] Activate the published answer-count service (waiting for the user to publish the latest update; current live service returns 404).
+
 - [x] Add email login, signup, confirmation and password recovery to the extension. Confirmation UI checked with a stub; real email delivery and completed reset remain unverified.
 - [x] Enforce signed-in access and 15 daily answers across popup, shortcuts, menu and website; count successful answers only. A temporary account confirmed 15 successful answers, concurrent over-limit rejection, and daily rollover preserving lifetime totals.
 - [x] Add Sign out beside the theme dropdown and clear account-specific results; cancel pending requests on sign-out.
