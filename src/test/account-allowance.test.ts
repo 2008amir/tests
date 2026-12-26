@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 const mocks = vi.hoisted(() => ({ rpc: vi.fn(), getUser: vi.fn(), solve: vi.fn() }));
 vi.mock('@/integrations/supabase/client.server', () => ({ supabaseAdmin: { rpc: mocks.rpc, auth: { getUser: mocks.getUser } } }));
@@ -38,5 +39,16 @@ describe('account-gated answers', () => {
     mocks.solve.mockImplementation(async () => { controller.abort(); return { success: true, answer: 'B. Mars' }; });
     expect(await solveForAccount('user', input, controller.signal)).toMatchObject({ success: false });
     expect(mocks.rpc).toHaveBeenLastCalledWith('finish_answer', { p_user_id: 'user', p_request_id: 'reservation', p_success: false });
+  });
+});
+
+describe('password acceptance', () => {
+  it('lets every password the server accepts be submitted from the forms', () => {
+    for (const path of ['CBS-quiz-answers/popup.html', 'src/components/account-access.tsx', 'src/routes/reset-password.tsx']) {
+      const limits = [...readFileSync(path, 'utf8').matchAll(/minlength="(\d+)"|minLength=\{(\d+)\}/g)]
+        .map(match => Number(match[1] ?? match[2]));
+      expect(limits.length, path).toBeGreaterThan(0);
+      expect(Math.max(...limits), path).toBeLessThanOrEqual(6);
+    }
   });
 });

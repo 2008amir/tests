@@ -72,7 +72,7 @@ export function AccountAccess() {
     <p className="mb-4 text-sm">Sign in to unlock 15 free answers daily. The website and extension share your allowance.</p>
     <form onSubmit={submit} className="space-y-3">
       <div className="space-y-2"><Label htmlFor="account-email">Email</Label><Input id="account-email" type="email" autoComplete="email" required value={email} onChange={e => setEmail(e.target.value)} /></div>
-      {mode !== 'forgot' && <div className="space-y-2"><Label htmlFor="account-password">Password</Label><Input id="account-password" type="password" minLength={8} autoComplete={mode === 'signup' ? 'new-password' : 'current-password'} required value={password} onChange={e => setPassword(e.target.value)} /></div>}
+      {mode !== 'forgot' && <div className="space-y-2"><Label htmlFor="account-password">Password</Label><Input id="account-password" type="password" minLength={6} autoComplete={mode === 'signup' ? 'new-password' : 'current-password'} required value={password} onChange={e => setPassword(e.target.value)} /></div>}
       <Button type="submit" disabled={busy}>{busy ? 'Please wait…' : mode === 'signup' ? 'Sign up' : mode === 'forgot' ? 'Send reset link' : 'Login'}</Button>
     </form>
     <div className="mt-2 flex flex-wrap gap-3"><Button variant="link" onClick={() => { setMode(mode === 'login' ? 'signup' : 'login'); setMessage(''); }}>{mode === 'login' ? 'Sign up' : 'Login'}</Button>{mode === 'login' && <Button variant="link" onClick={() => { setMode('forgot'); setMessage(''); }}>Forgot password?</Button>}</div>
