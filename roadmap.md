@@ -1,7 +1,7 @@
 # Current tasks
 
-- [ ] Enforce the shared-browser daily allowance and disable incognito.
-- [ ] Load floating-panel remaining answers directly from the server; verify and package version 1.6.0.
+- [x] Enforce the shared-browser daily allowance and disable incognito. Live isolated checks verified exhaustion across accounts, UTC reset, refunds and pending reservations; popup/shortcut/menu incognito guards checked in simulations.
+- [x] Load floating-panel remaining answers directly from the server; real temporary-account browser check verified popup 15/0/0, panel Remaining: 15, and identifier retention on sign-out. Package version 1.6.0. Native Chrome installation remains unverified.
 
 - [x] Use CBS Quiz Answers, not the AI provider name, in the signed-out answer prompt.
 - [x] Verify current answer counts and clear failure/retry display in the popup. A real temporary account loaded 15/0/0; a stubbed successful-answer response verified 14/1/1 because Gemini reported a usage limit during the live answer check.
