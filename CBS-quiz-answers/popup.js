@@ -14,6 +14,13 @@ const analyzeBtn = document.getElementById("analyzeBtn");
 const solveBtn = document.getElementById("solveBtn");
 const clearBtn = document.getElementById("clearBtn");
 const providerSelect = document.getElementById("provider");
+const themeSelect = document.getElementById("theme");
+
+CBSTheme.subscribe(theme => {
+  CBSTheme.apply(document.body, theme);
+  themeSelect.value = theme;
+});
+themeSelect.addEventListener("change", () => CBSTheme.set(themeSelect.value));
 
 let currentQuestion = null;
 // Load and remember the selected AI provider

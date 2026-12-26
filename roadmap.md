@@ -1,5 +1,7 @@
 # Current tasks
 
+- [x] Move AI Settings above the side-by-side Analyse and Generate buttons; shared Dark, Light and Glass themes checked in both views, including persistence and live synchronization; refresh the version 1.4.0 download.
+
 - [x] Strengthen answer reasoning while retaining Gemini and short shortcut replies.
 - [x] Reject incomplete or mismatched option labels/content in the shared answer service; add tests.
 - [x] Check the updated service and test suite: 17 tests passed; website and extension service returned B for Question 4, and the extension service returned A. T for Question 28, using only the two supplied choices per question.

@@ -644,6 +644,10 @@ function applyAnswerToPage(result) {
 
 // CBS-quiz-answers — Floating answer panel
 
+CBSTheme.subscribe(theme => {
+  const panel = document.getElementById("cbs-floating-panel");
+  if (panel) CBSTheme.apply(panel, theme);
+});
 
 function showFloatingPanel(result) {
   document.getElementById("cbs-floating-panel")?.remove();
@@ -663,9 +667,10 @@ function showFloatingPanel(result) {
       max-height: 80vh;
       overflow-y: auto;
       z-index: 2147483647;
-      background: #111827;
-      color: #f9fafb;
-      border: 1px solid #374151;
+      background: var(--cbs-card);
+      color: var(--cbs-text);
+      border: 1px solid var(--cbs-border);
+      backdrop-filter: var(--cbs-blur);
       border-radius: 15px;
       box-shadow: 0 15px 50px rgba(0,0,0,.45);
       font-family: Arial, sans-serif;
@@ -677,8 +682,8 @@ function showFloatingPanel(result) {
       align-items: center;
       justify-content: space-between;
       padding: 15px;
-      background: #1f2937;
-      border-bottom: 1px solid #374151;
+      background: var(--cbs-soft);
+      border-bottom: 1px solid var(--cbs-border);
       cursor: move;
       user-select: none;
       position: sticky;
@@ -692,8 +697,8 @@ function showFloatingPanel(result) {
 
     #cbs-panel-close {
       border: 0;
-      background: #374151;
-      color: white;
+      background: var(--cbs-soft);
+      color: var(--cbs-text);
       width: 30px;
       height: 30px;
       border-radius: 8px;
@@ -706,7 +711,7 @@ function showFloatingPanel(result) {
     }
 
     .cbs-panel-label {
-      color: #9ca3af;
+      color: var(--cbs-muted);
       font-size: 11px;
       font-weight: bold;
       text-transform: uppercase;
@@ -719,12 +724,12 @@ function showFloatingPanel(result) {
     }
 
     #cbs-panel-answer {
-      background: #172554;
-      border: 1px solid #2563eb;
+      background: var(--cbs-answer);
+      border: 1px solid var(--cbs-answerBorder);
       padding: 14px;
       border-radius: 9px;
       font-weight: bold;
-      color: #bfdbfe;
+      color: var(--cbs-answerText);
       line-height: 1.6;
       overflow-wrap: anywhere;
     }
@@ -733,15 +738,15 @@ function showFloatingPanel(result) {
       display: flex;
       align-items: center;
       gap: 10px;
-      color: #93c5fd;
+      color: var(--cbs-accent);
       padding: 12px 0;
     }
 
     #cbs-panel-spinner {
       width: 17px;
       height: 17px;
-      border: 2px solid #374151;
-      border-top-color: #60a5fa;
+      border: 2px solid var(--cbs-border);
+      border-top-color: var(--cbs-accent);
       border-radius: 50%;
       animation: cbs-spin .7s linear infinite;
       flex-shrink: 0;
@@ -752,14 +757,14 @@ function showFloatingPanel(result) {
     }
 
     #cbs-panel-error {
-      color: #fca5a5;
+      color: var(--cbs-error);
       line-height: 1.6;
     }
 
     #cbs-panel-footer {
-      border-top: 1px solid #374151;
+      border-top: 1px solid var(--cbs-border);
       padding: 12px 17px;
-      color: #9ca3af;
+      color: var(--cbs-muted);
       font-size: 11px;
     }
   `;
@@ -768,6 +773,7 @@ function showFloatingPanel(result) {
 
   const panel = document.createElement("div");
   panel.id = "cbs-floating-panel";
+  CBSTheme.apply(panel);
 
   const header = document.createElement("div");
   header.id = "cbs-panel-header";
@@ -831,7 +837,7 @@ function showFloatingPanel(result) {
     autoNote.textContent = result.autoSelect.message;
     autoNote.style.cssText =
       "margin-top:10px;font-size:12px;line-height:1.4;color:" +
-      (result.autoSelect.done ? "#34d399" : "#fbbf24");
+      (result.autoSelect.done ? "var(--cbs-success)" : "var(--cbs-warning)");
   }
 
   content.append(
@@ -848,7 +854,7 @@ function showFloatingPanel(result) {
     const doubt = document.createElement("div");
     doubt.id = "cbs-panel-confidence";
     doubt.textContent = `${result.confidence} confidence — check this one yourself.`;
-    doubt.style.cssText = "margin-top:8px;font-size:12px;line-height:1.4;color:#fbbf24";
+    doubt.style.cssText = "margin-top:8px;font-size:12px;line-height:1.4;color:var(--cbs-warning)";
     content.appendChild(doubt);
   }
 
