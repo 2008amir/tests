@@ -53,6 +53,12 @@ async function solveActiveTab(tabId) {
     throw new Error("No active browser tab found.");
   }
 
+  const tab = chrome.tabs.get ? await chrome.tabs.get(tabId) : null;
+  if (chrome.extension?.inIncognitoContext || tab?.incognito) {
+    await showError(tabId, 'CBS Quiz Answers is not available in incognito. Use a normal browser window.');
+    return;
+  }
+
   const requestId = ++requestCount;
   const isStale = () => requestId !== requestCount;
 
@@ -196,6 +202,16 @@ chrome.commands.onCommand.addListener(async (command) => {
 // Messages from popup and other extension scripts.
 chrome.runtime.onMessage.addListener(
   (message, sender, sendResponse) => {
+
+    if (message.action === "GET_USAGE") {
+      if (sender.tab?.incognito || chrome.extension?.inIncognitoContext) {
+        sendResponse({ success: false, error: 'CBS Quiz Answers is not available in incognito.' });
+      } else {
+        CBSAuth.usage().then(usage => sendResponse({ success: true, usage }))
+          .catch(error => sendResponse({ success: false, error: error.message }));
+      }
+      return true;
+    }
 
     if (message.action === "GET_LAST_RESULT") {
       chrome.storage.local.get(

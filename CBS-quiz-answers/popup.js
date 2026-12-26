@@ -26,6 +26,8 @@ let currentQuestion = null;
 let signedIn = false;
 let remaining = 0;
 let answerController = null;
+let usageRequest = 0;
+let accountId = null;
 // Load and remember the selected AI provider
 async function loadProviderPreference() {
   const saved = await chrome.storage.local.get("selectedProvider");
@@ -329,6 +331,7 @@ function renderUsage(usage) {
 }
 async function refreshUsage() {
   if (!signedIn) return;
+  const requestId = ++usageRequest;
   const message = document.getElementById("usageMessage");
   const button = document.getElementById("refreshUsageBtn");
   button.disabled = true;
@@ -338,17 +341,18 @@ async function refreshUsage() {
     if (response.status === 404) throw new Error("Answer counts are not available on the published site yet. The site owner needs to publish the latest update.");
     const result = await response.json().catch(() => { throw new Error("Unable to load answer counts. Please try again."); });
     if (!response.ok || !result.success) throw new Error(result.error || "Unable to load answer counts.");
-    if (!signedIn) return;
+    if (!signedIn || requestId !== usageRequest) return;
     renderUsage(result.usage);
     message.textContent = "Answer counts are up to date.";
   } catch (error) {
+    if (requestId !== usageRequest || !signedIn) return;
     remaining = 0;
     solveBtn.disabled = true;
     for (const id of ["remainingAnswers", "answersToday", "answersTotal"]) document.getElementById(id).textContent = "Retry";
     message.textContent = error.message || "Unable to load answer counts. Please try again.";
     throw error;
   } finally {
-    button.disabled = false;
+    if (requestId === usageRequest) button.disabled = false;
   }
 }
 document.getElementById("refreshUsageBtn").addEventListener("click", () => {
@@ -357,7 +361,20 @@ document.getElementById("refreshUsageBtn").addEventListener("click", () => {
 });
 async function initializeAccount() {
   try {
+    if (chrome.extension?.inIncognitoContext) {
+      signedIn = false; remaining = 0; solveBtn.disabled = true; analyzeBtn.disabled = true;
+      showError('CBS Quiz Answers is not available in incognito. Use a normal browser window.');
+      return;
+    }
     const session = await CBSAuth.session();
+    if (accountId !== (session?.user.id ?? null)) {
+      usageRequest++;
+      accountId = session?.user.id ?? null;
+      answerController?.abort();
+      remaining = 0;
+      solveBtn.disabled = true;
+      for (const id of ['remainingAnswers', 'answersToday', 'answersTotal']) document.getElementById(id).textContent = 'Loading...';
+    }
     if (!session) answerController?.abort();
     signedIn = !!session;
     authSection.classList.toggle("hidden", signedIn);

@@ -17,12 +17,31 @@ async function session() {
   return data.session;
 }
 async function apiFetch(url, options = {}) {
+  if (chrome.extension?.inIncognitoContext) throw new Error('CBS Quiz Answers is not available in incognito. Use a normal browser window.');
   const current = await session();
   if (!current) throw new Error('Sign in to the extension before requesting answers.');
   const headers = new Headers(options.headers);
   headers.set('Authorization', `Bearer ${current.access_token}`);
-  const response = await fetch(url, { ...options, headers });
+  let { browserToken } = await chrome.storage.local.get('browserToken');
+  if (!browserToken && !url.endsWith('/api/public/account')) {
+    const registered = await apiFetch(`${CBS_SERVER_URL}/api/public/account`, { cache: 'no-store' });
+    if (!registered.ok) throw new Error('Your browser allowance could not be loaded. Please try again.');
+    browserToken = (await chrome.storage.local.get('browserToken')).browserToken;
+    if (!browserToken) throw new Error('Publish the latest account service and reload the extension.');
+  }
+  if (browserToken) headers.set('X-CBS-Browser', browserToken);
+  const response = await fetch(url, { ...options, headers, cache: 'no-store' });
+  if (response.ok && url.endsWith('/api/public/account')) {
+    const data = await response.clone().json();
+    if (data.browserToken) await chrome.storage.local.set({ browserToken: data.browserToken });
+  }
   if (response.status === 401) await client.auth.signOut({ scope: 'local' });
   return response;
 }
-globalThis.CBSAuth = { client, session, apiFetch };
+async function usage() {
+  const response = await apiFetch(`${CBS_SERVER_URL}/api/public/account`);
+  const result = await response.json();
+  if (!response.ok || !result.success) throw new Error(result.error || 'Unable to load remaining answers.');
+  return result.usage;
+}
+globalThis.CBSAuth = { client, session, apiFetch, usage };

@@ -1,5 +1,8 @@
 # Current tasks
 
+- [ ] Enforce the shared-browser daily allowance and disable incognito.
+- [ ] Load floating-panel remaining answers directly from the server; verify and package version 1.6.0.
+
 - [x] Use CBS Quiz Answers, not the AI provider name, in the signed-out answer prompt.
 - [x] Verify current answer counts and clear failure/retry display in the popup. A real temporary account loaded 15/0/0; a stubbed successful-answer response verified 14/1/1 because Gemini reported a usage limit during the live answer check.
 - [ ] Activate the published answer-count service (waiting for the user to publish the latest update; current live service returns 404).

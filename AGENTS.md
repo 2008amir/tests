@@ -39,3 +39,5 @@ use the editor.
 
 - App-owned email accounts use Lovable Cloud Auth; the extension bundles its SDK locally with chrome.storage.local session storage. Why: Manifest V3 disallows remotely hosted executable code.
 - All answer entry points authenticate the caller and use accounts.server.ts for atomic server-owned reservations; only successful answers count, daily boundaries are UTC, and clients cannot modify counts. Why: popup, shortcuts and website must share one enforced allowance.
+
+- Browser allowance identifiers are issued by the server, retained across extension sign-out, and sent on every extension account/solve call; website solves use an HTTP-only cookie. Why: account switching must not reset the server-owned browser allowance.

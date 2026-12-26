@@ -788,7 +788,21 @@ function showFloatingPanel(result) {
   close.textContent = "×";
   close.title = "Close";
 
-  header.append(title, close);
+  const remainingCount = document.createElement('span');
+  remainingCount.id = 'cbs-panel-remaining';
+  remainingCount.style.cssText = 'font-size:11px;margin-left:auto;white-space:nowrap';
+  remainingCount.textContent = result.signInRequired ? 'Sign in' : 'Remaining: Loading…';
+  if (!result.signInRequired && chrome.runtime.sendMessage) {
+    chrome.runtime.sendMessage({ action: 'GET_USAGE' }).then(data => {
+      if (!panel.isConnected) return;
+      remainingCount.textContent = data?.success && Number.isInteger(data.usage?.remaining)
+        ? `Remaining: ${data.usage.remaining}` : 'Remaining: Unavailable';
+      remainingCount.title = data?.error || 'Free answers left today for this account and browser';
+    }).catch(() => { remainingCount.textContent = 'Remaining: Unavailable'; });
+  } else if (Number.isInteger(result.usage?.remaining)) {
+    remainingCount.textContent = `Remaining: ${result.usage.remaining}`;
+  }
+  header.append(title, remainingCount, close);
 
   const content = document.createElement("div");
   content.id = "cbs-panel-content";

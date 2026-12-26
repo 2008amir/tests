@@ -1,7 +1,8 @@
 {
   "manifest_version": 3,
   "name": "CBS-quiz-answers",
-  "version": "1.5.2",
+  "version": "1.6.0",
+  "incognito": "not_allowed",
   "description": "AI-powered quiz practice assistant by CodeBreakers.",
   "permissions": [
     "contextMenus",

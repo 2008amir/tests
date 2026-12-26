@@ -14,9 +14,50 @@ export type Database = {
   }
   public: {
     Tables: {
+      answer_browser_accounts: {
+        Row: {
+          browser_id: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          browser_id: string
+          user_id: string
+        }
+        Update: {
+          browser_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "answer_browser_accounts_browser_id_fkey"
+            columns: ["browser_id"]
+            isOneToOne: false
+            referencedRelation: "answer_browsers"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      answer_browsers: {
+        Row: {
+          created_at: string
+          id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+        }
+        Relationships: []
+      }
       answer_requests: {
         Row: {
           answer_day: string
+          browser_id: string | null
           completed: boolean
           created_at: string
           id: string
@@ -25,6 +66,7 @@ export type Database = {
         ComputedFields: never
         Insert: {
           answer_day?: string
+          browser_id?: string | null
           completed?: boolean
           created_at?: string
           id?: string
@@ -32,12 +74,21 @@ export type Database = {
         }
         Update: {
           answer_day?: string
+          browser_id?: string | null
           completed?: boolean
           created_at?: string
           id?: string
           user_id?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "answer_requests_browser_id_fkey"
+            columns: ["browser_id"]
+            isOneToOne: false
+            referencedRelation: "answer_browsers"
+            referencedColumns: ["id"]
+          },
+        ]
       }
     }
     Views: {
@@ -45,11 +96,23 @@ export type Database = {
     }
     Functions: {
       answer_stats: { Args: { p_user_id: string }; Returns: Json }
+      browser_answer_stats: {
+        Args: { p_browser_id: string; p_user_id: string }
+        Returns: Json
+      }
       finish_answer: {
         Args: { p_request_id: string; p_success: boolean; p_user_id: string }
         Returns: boolean
       }
+      register_answer_browser: {
+        Args: { p_browser_id?: string; p_user_id: string }
+        Returns: string
+      }
       reserve_answer: { Args: { p_user_id: string }; Returns: string }
+      reserve_browser_answer: {
+        Args: { p_browser_id: string; p_user_id: string }
+        Returns: string
+      }
     }
     Enums: {
       [_ in never]: never

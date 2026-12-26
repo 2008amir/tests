@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 
 import { parseSolveInput } from "@/lib/quiz";
-import { ACCOUNT_CORS, AccountError, requireAccount, solveForAccount } from "@/lib/accounts.server";
+import { ACCOUNT_CORS, AccountError, requireAccount, solveForAccount, registerBrowser } from "@/lib/accounts.server";
 
 // Called by the CBS Quiz Answers Chrome extension, which runs on other origins.
 const CORS_HEADERS = ACCOUNT_CORS;
@@ -35,7 +35,10 @@ export const Route = createFileRoute("/api/public/solve")({
         }
 
         try {
-          const result = await solveForAccount(userId, parsed.input, request.signal);
+          const token = request.headers.get('X-CBS-Browser');
+          if (!token) throw new AccountError('Reload the updated extension to load your browser allowance.', 400);
+          const browserId = await registerBrowser(userId, token);
+          const result = await solveForAccount(userId, parsed.input, request.signal, browserId);
           return json(result, result.success ? 200 : "status" in result ? result.status : 502);
         } catch (error) {
           return json({ success: false, error: error instanceof AccountError ? error.message : "Answer service unavailable." }, error instanceof AccountError ? error.status : 503);

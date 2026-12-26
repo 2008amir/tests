@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
 import { describe, expect, it, vi } from 'vitest';
 
-function setup(provider?: string, signedIn = false, status = 200) {
+function setup(provider?: string, signedIn = false, status = 200, incognito = false) {
   const sendMessage = vi.fn(async (_tab: number, message: { action: string }) =>
     message.action === 'ANALYZE_QUIZ'
       ? { success: true, question: 'Which planet is red?', options: ['A. Mars'], type: 'multiple_choice' }
@@ -14,6 +14,7 @@ function setup(provider?: string, signedIn = false, status = 200) {
     importScripts: () => {}, AbortController, console, CBS_API_URL: 'https://example.test/solve',
     CBSAuth: { session: async () => signedIn ? {} : null, apiFetch },
     chrome: {
+      extension: { inIncognitoContext: incognito },
       runtime: { onInstalled: { addListener: () => {} }, onMessage: { addListener: () => {} } },
       contextMenus: { onClicked: { addListener: (fn: typeof menu) => { menu = fn; } } },
       commands: { onCommand: { addListener: (fn: typeof shortcut) => { shortcut = fn; } } },
@@ -42,5 +43,17 @@ describe('signed-out extension answer requests', () => {
     const app = setup('gemini', true, 401);
     await app.shortcut();
     expect(app.sendMessage).toHaveBeenLastCalledWith(1, expect.objectContaining({ result: expect.objectContaining({ signInRequired: true, solverName: 'CBS Quiz Answers' }) }));
+  });
+});
+
+describe('incognito extension access', () => {
+  it.each(['shortcut', 'menu'] as const)('blocks %s before asking for an answer', async action => {
+    const app = setup('gemini', true, 200, true);
+    await app[action]();
+    expect(app.apiFetch).not.toHaveBeenCalled();
+    expect(app.sendMessage).toHaveBeenCalledExactlyOnceWith(1, expect.objectContaining({ result: expect.objectContaining({ error: 'CBS Quiz Answers is not available in incognito. Use a normal browser window.' }) }));
+  });
+  it('does not allow Chrome to enable incognito access', () => {
+    expect(JSON.parse(readFileSync('CBS-quiz-answers/manifest.json','utf8')).incognito).toBe('not_allowed');
   });
 });

@@ -14,18 +14,34 @@ export async function requireAccount(request: Request): Promise<string> {
   return data.user.id;
 }
 
-export async function accountStats(userId: string) {
+export async function registerBrowser(userId: string, token: string | null): Promise<string> {
+  if (token !== null && !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(token)) throw new AccountError('Invalid browser identifier. Please reload the extension.', 400);
   const { supabaseAdmin } = await import('@/integrations/supabase/client.server');
-  const { data, error } = await supabaseAdmin.rpc('answer_stats', { p_user_id: userId });
+  const { data, error } = await supabaseAdmin.rpc('register_answer_browser', { p_user_id: userId, ...(token ? { p_browser_id: token } : {}) });
+  if (error || !data) throw new AccountError('Your browser allowance could not be loaded. Please try again.', 503);
+  return data;
+}
+
+export async function websiteBrowser(userId: string) {
+  const { getCookie, setCookie, setResponseHeader } = await import('@tanstack/react-start/server');
+  const token = await registerBrowser(userId, getCookie('cbs-browser') ?? null);
+  setCookie('cbs-browser', token, { httpOnly: true, secure: true, sameSite: 'none', partitioned: true, path: '/', maxAge: 31536000 });
+  setResponseHeader('Cache-Control', 'no-store');
+  return token;
+}
+
+export async function accountStats(userId: string, browserId: string) {
+  const { supabaseAdmin } = await import('@/integrations/supabase/client.server');
+  const { data, error } = await supabaseAdmin.rpc('browser_answer_stats', { p_user_id: userId, p_browser_id: browserId });
   if (error) throw new AccountError('Your answer allowance could not be loaded. Please try again.', 503);
   return data;
 }
 
-export async function solveForAccount(userId: string, input: SolveInput, signal?: AbortSignal) {
+export async function solveForAccount(userId: string, input: SolveInput, signal: AbortSignal | undefined, browserId: string) {
   const { supabaseAdmin } = await import('@/integrations/supabase/client.server');
-  const { data: reservation, error } = await supabaseAdmin.rpc('reserve_answer', { p_user_id: userId });
+  const { data: reservation, error } = await supabaseAdmin.rpc('reserve_browser_answer', { p_user_id: userId, p_browser_id: browserId });
   if (error) throw new AccountError('Your answer allowance could not be checked. Please try again.', 503);
-  if (!reservation) return { success: false as const, error: 'You have used your 15 free answers today. Your allowance resets at midnight UTC.', status: 429 };
+  if (!reservation) return { success: false as const, error: 'The 15 free answers for this account or browser have been used today. Your allowance resets at midnight UTC.', status: 429 };
   let completed = false;
   try {
     const result = await solveQuestion(input, signal);
@@ -33,7 +49,7 @@ export async function solveForAccount(userId: string, input: SolveInput, signal?
     const { data: finished, error: finishError } = await supabaseAdmin.rpc('finish_answer', { p_user_id: userId, p_request_id: reservation, p_success: true });
     if (finishError || !finished) throw new AccountError('The answer could not be saved. Please try again.', 503);
     completed = true;
-    return { ...result, usage: await accountStats(userId) };
+    return { ...result, usage: await accountStats(userId, browserId) };
   } finally {
     if (!completed) await supabaseAdmin.rpc('finish_answer', { p_user_id: userId, p_request_id: reservation, p_success: false });
   }
@@ -42,6 +58,6 @@ export async function solveForAccount(userId: string, input: SolveInput, signal?
 export const ACCOUNT_CORS = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
-  'Access-Control-Allow-Headers': 'Content-Type, Authorization',
+  'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-CBS-Browser',
   'Cache-Control': 'no-store',
 };
