@@ -32,7 +32,7 @@ describe('account-gated answers', () => {
     mocks.rpc.mockResolvedValueOnce({ data: 'reservation', error: null }).mockResolvedValueOnce({ data: true, error: null }).mockResolvedValueOnce({ data: { remaining: 14, today: 1, total: 1 }, error: null });
     mocks.solve.mockResolvedValue({ success: true, answer: 'B. Mars', explanation: '', confidence: 'High', provider: 'gemini' });
     expect(await solveForAccount('user', input, undefined, 'browser')).toMatchObject({ success: true, usage: { remaining: 14, today: 1, total: 1 } });
-    expect(mocks.rpc.mock.calls.filter(call => call[0] === 'finish_answer')).toHaveLength(1);
+    expect(mocks.rpc.mock.calls.filter(call => call[0] === 'complete_member_answer')).toHaveLength(1);
   });
   it('does not count an answer cancelled while the provider was working', async () => {
     const controller = new AbortController();

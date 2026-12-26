@@ -649,7 +649,7 @@ async function applyAnswerToPage(result, revision) {
       : { done: false, message: "Could not find this option on the page to select it." };
   }
 
-  return (await cbsFillAnswerBox(result.answer, result.type === 'essay' && result.humanTyping !== false, revision))
+  return (await cbsFillAnswerBox(result.answer, (result.type === 'essay' || result.type === 'unknown') && result.humanTyping !== false, revision))
     ? { done: true, message: "Answer entered in the answer box." }
     : { done: false, message: "No answer box was found on the page." };
 }
