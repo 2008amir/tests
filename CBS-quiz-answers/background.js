@@ -30,6 +30,19 @@ async function showError(tabId, message) {
   }
 }
 
+async function showSignInRequired(tabId, provider) {
+  const names = { gemini: "Google Gemini", openai: "OpenAI", openrouter: "OpenRouter", groq: "Groq", multi: "Multi-provider" };
+  await chrome.tabs.sendMessage(tabId, {
+    action: "SHOW_ANSWER_PANEL",
+    result: {
+      success: false,
+      signInRequired: true,
+      error: "Sign in to continue using",
+      providerName: names[provider] || names.gemini
+    }
+  });
+}
+
 // Analyze the question and request an AI answer.
 
 // Only the newest request counts: starting a new one drops the one in progress.
@@ -48,8 +61,12 @@ async function solveActiveTab(tabId) {
   const controller = new AbortController();
   activeController = controller;
 
-  if (!(await CBSAuth.session())) {
-    await showError(tabId, "Sign in to the extension before requesting answers.");
+  const saved = await chrome.storage.local.get("selectedProvider");
+  const provider = saved.selectedProvider || "gemini";
+  const session = await CBSAuth.session();
+  if (isStale()) return;
+  if (!session) {
+    await showSignInRequired(tabId, provider);
     return;
   }
   // Detect the question first.
@@ -76,10 +93,6 @@ async function solveActiveTab(tabId) {
       question: detected.question
     }
   });
-
-  // Retrieve saved provider.
-  const saved = await chrome.storage.local.get("selectedProvider");
-  const provider = saved.selectedProvider || "gemini";
 
   // Request the AI answer.
   let response;
@@ -114,6 +127,11 @@ async function solveActiveTab(tabId) {
   }
 
   if (isStale()) return;
+
+  if (response.status === 401) {
+    await showSignInRequired(tabId, provider);
+    return;
+  }
 
   if (!response.ok || !result.success) {
     throw new Error(

@@ -803,7 +803,7 @@ function showFloatingPanel(result) {
 
   const answerLabel = document.createElement("div");
   answerLabel.className = "cbs-panel-label";
-  answerLabel.textContent = "CORRECT OPTION";
+  answerLabel.textContent = result?.signInRequired ? "SIGN IN REQUIRED" : "CORRECT OPTION";
 
   const answer = document.createElement("div");
   answer.id = "cbs-panel-answer";
@@ -825,6 +825,11 @@ function showFloatingPanel(result) {
     error.id = "cbs-panel-error";
     error.textContent = result?.error || "Unable to find the answer.";
     answer.appendChild(error);
+    if (result?.signInRequired) {
+      const provider = document.createElement("div");
+      provider.textContent = result.providerName || "Google Gemini";
+      answer.appendChild(provider);
+    }
   } else {
     answer.textContent = result.answer || "No answer returned.";
   }
@@ -840,12 +845,8 @@ function showFloatingPanel(result) {
       (result.autoSelect.done ? "var(--cbs-success)" : "var(--cbs-warning)");
   }
 
-  content.append(
-    questionLabel,
-    question,
-    answerLabel,
-    answer
-  );
+  if (!result?.signInRequired) content.append(questionLabel, question);
+  content.append(answerLabel, answer);
 
   if (autoNote) content.appendChild(autoNote);
 
