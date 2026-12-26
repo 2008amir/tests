@@ -44,6 +44,14 @@ describe('signed-out extension answer requests', () => {
     await app.shortcut();
     expect(app.sendMessage).toHaveBeenLastCalledWith(1, expect.objectContaining({ result: expect.objectContaining({ signInRequired: true, solverName: 'CBS Quiz Answers' }) }));
   });
+  it.each(['shortcut', 'menu'] as const)('displays a service failure instead of leaving %s loading', async action => {
+    const app = setup('gemini', true);
+    app.apiFetch.mockRejectedValueOnce(new Error('The answer service took too long. Please try again.'));
+    await app[action]();
+    expect(app.sendMessage).toHaveBeenLastCalledWith(1, expect.objectContaining({
+      result: { success: false, error: 'The answer service took too long. Please try again.' }
+    }));
+  });
 });
 
 describe('incognito extension access', () => {

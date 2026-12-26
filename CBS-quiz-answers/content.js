@@ -649,7 +649,9 @@ CBSTheme.subscribe(theme => {
   if (panel) CBSTheme.apply(panel, theme);
 });
 
+let cbsPanelDeadline;
 function showFloatingPanel(result) {
+  clearTimeout(cbsPanelDeadline);
   document.getElementById("cbs-floating-panel")?.remove();
   document.getElementById("cbs-panel-style")?.remove();
 
@@ -790,17 +792,19 @@ function showFloatingPanel(result) {
 
   const remainingCount = document.createElement('span');
   remainingCount.id = 'cbs-panel-remaining';
-  remainingCount.style.cssText = 'font-size:11px;margin-left:auto;white-space:nowrap';
+  remainingCount.style.cssText = 'font-size:5.5px;margin-left:auto;white-space:nowrap';
   remainingCount.textContent = result.signInRequired ? 'Sign in' : 'Remaining: Loading…';
-  if (!result.signInRequired && chrome.runtime.sendMessage) {
+  if (Number.isInteger(result.usage?.remaining)) {
+    remainingCount.textContent = `Remaining: ${result.usage.remaining}`;
+  } else if (!result.signInRequired && chrome.runtime.sendMessage) {
+    const countTimer = setTimeout(() => { remainingCount.textContent = 'Remaining: Unavailable'; }, 9000);
     chrome.runtime.sendMessage({ action: 'GET_USAGE' }).then(data => {
+      clearTimeout(countTimer);
       if (!panel.isConnected) return;
       remainingCount.textContent = data?.success && Number.isInteger(data.usage?.remaining)
         ? `Remaining: ${data.usage.remaining}` : 'Remaining: Unavailable';
       remainingCount.title = data?.error || 'Free answers left today for this account and browser';
-    }).catch(() => { remainingCount.textContent = 'Remaining: Unavailable'; });
-  } else if (Number.isInteger(result.usage?.remaining)) {
-    remainingCount.textContent = `Remaining: ${result.usage.remaining}`;
+    }).catch(() => { clearTimeout(countTimer); remainingCount.textContent = 'Remaining: Unavailable'; });
   }
   header.append(title, remainingCount, close);
 
@@ -823,6 +827,10 @@ function showFloatingPanel(result) {
   answer.id = "cbs-panel-answer";
 
   if (result?.loading) {
+    // A suspended extension worker must not leave a permanent spinner on the page.
+    cbsPanelDeadline = setTimeout(() => {
+      if (panel.isConnected) showFloatingPanel({ success: false, question: result.question, error: 'The answer service took too long. Please try again.' });
+    }, 35000);
     const loading = document.createElement("div");
     loading.id = "cbs-panel-loading";
 

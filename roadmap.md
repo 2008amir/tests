@@ -1,11 +1,14 @@
 # Current tasks
 
+- [x] Stop indefinite extension loading: 55 tests pass; browser simulation checks successful answers, timeout/retry and floating-panel fallback. Real temporary-account Gemini answer was correct in 1.2 seconds. Native Chrome installation remains unverified.
+- [x] Halve answer-count text sizes (popup 12px, floating panel 5.5px); package version 1.6.1.
+
 - [x] Enforce the shared-browser daily allowance and disable incognito. Live isolated checks verified exhaustion across accounts, UTC reset, refunds and pending reservations; popup/shortcut/menu incognito guards checked in simulations.
 - [x] Load floating-panel remaining answers directly from the server; real temporary-account browser check verified popup 15/0/0, panel Remaining: 15, and identifier retention on sign-out. Package version 1.6.0. Native Chrome installation remains unverified.
 
 - [x] Use CBS Quiz Answers, not the AI provider name, in the signed-out answer prompt.
 - [x] Verify current answer counts and clear failure/retry display in the popup. A real temporary account loaded 15/0/0; a stubbed successful-answer response verified 14/1/1 because Gemini reported a usage limit during the live answer check.
-- [ ] Activate the published answer-count service (waiting for the user to publish the latest update; current live service returns 404).
+- [x] Published answer-count service is active; the unauthenticated live endpoint now returns 401 as expected.
 
 - [x] Add email login, signup, confirmation and password recovery to the extension. Confirmation UI checked with a stub; real email delivery and completed reset remain unverified.
 - [x] Enforce signed-in access and 15 daily answers across popup, shortcuts, menu and website; count successful answers only. A temporary account confirmed 15 successful answers, concurrent over-limit rejection, and daily rollover preserving lifetime totals.

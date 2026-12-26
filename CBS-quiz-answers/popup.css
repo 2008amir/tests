@@ -245,7 +245,7 @@ button:focus-visible, select:focus-visible { outline: 2px solid var(--cbs-accent
 .link-btn { background: transparent; color: var(--cbs-accent); font-size: 11px; padding: 8px 0; }
 .usage-section { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 8px; margin-top: 22px; padding: 14px; background: var(--cbs-card); border: 1px solid var(--cbs-border); border-radius: 12px; }
 .usage-section div { display: flex; flex-direction: column; gap: 7px; text-align: center; }
-.usage-section strong { color: var(--cbs-accent); font-size: 24px; }
+.usage-section strong { color: var(--cbs-accent); font-size: 12px; }
 .usage-section span { font-size: 10px; color: var(--cbs-muted); }
 .usage-section p { grid-column: 1/-1; font-size: 10px; text-align: center; color: var(--cbs-muted); margin: 7px 0 0; }
 .header { flex-wrap: wrap; }

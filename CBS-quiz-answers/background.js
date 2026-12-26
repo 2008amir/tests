@@ -124,11 +124,9 @@ async function solveActiveTab(tabId) {
     // A newer request replaced this one: drop it quietly.
     if (isStale() || error.name === "AbortError") return;
 
-    throw new Error(
-      response
-        ? "Invalid response from AI backend."
-        : "Could not reach the answer service. Check your internet connection."
-    );
+    throw new Error(error.message || (response
+      ? "Invalid response from AI backend."
+      : "Could not reach the answer service. Check your internet connection."));
   }
 
   if (isStale()) return;
@@ -185,6 +183,7 @@ chrome.contextMenus.onClicked.addListener(async (info, tab) => {
 chrome.commands.onCommand.addListener(async (command) => {
   if (command !== "solve-quiz") return;
 
+  let tabId;
   try {
     const [tab] = await chrome.tabs.query({
       active: true,
@@ -192,10 +191,12 @@ chrome.commands.onCommand.addListener(async (command) => {
     });
 
     if (tab?.id) {
+      tabId = tab.id;
       await solveActiveTab(tab.id);
     }
   } catch (error) {
     console.error("Keyboard shortcut error:", error.message);
+    if (tabId) await showError(tabId, error.message);
   }
 });
 

@@ -132,7 +132,6 @@ async function analyzeCurrentPage() {
 
 
 async function generateAnswer() {
-  try { await refreshUsage(); } catch (error) { showError(error.message); return; }
   if (!signedIn) { showError("Sign in before requesting answers."); return; }
   if (remaining <= 0) { showError("You have used your 15 free answers today. Resets at midnight UTC."); return; }
   if (!currentQuestion?.success) {
@@ -143,6 +142,7 @@ async function generateAnswer() {
   clearError();
   answerController?.abort();
   answerController = new AbortController();
+  const controller = answerController;
   solveBtn.disabled = true;
   solveBtn.textContent = "Generating...";
   setStatus("Connecting to AI...");
@@ -151,9 +151,10 @@ async function generateAnswer() {
   explanationElement.textContent = "Preparing explanation...";
   confidenceElement.textContent = "Processing";
 
+  let receivedUsage = false;
   try {
     const response = await CBSAuth.apiFetch(CBS_API_URL, {
-      signal: answerController.signal,
+      signal: controller.signal,
       method: "POST",
       headers: {
         "Content-Type": "application/json"
@@ -180,7 +181,7 @@ async function generateAnswer() {
       );
     }
 
-    if (!signedIn || answerController.signal.aborted) return;
+    if (!signedIn || controller.signal.aborted) return;
     answerElement.textContent =
       result.answer || "No answer was returned.";
 
@@ -190,11 +191,15 @@ async function generateAnswer() {
     confidenceElement.textContent =
       `${result.confidence || "Not specified"} · Provider: ${result.provider || providerSelect.value}`;
 
-    if (result.usage) renderUsage(result.usage);
+    if (result.usage) {
+      renderUsage(result.usage);
+      receivedUsage = true;
+      document.getElementById("usageMessage").textContent = "Answer counts are up to date.";
+    }
     setStatus("Complete");
 
   } catch (error) {
-    if (error.name === "AbortError" || !signedIn) return;
+    if (controller.signal.aborted || error.name === "AbortError" || !signedIn) return;
     answerElement.textContent = "Answer unavailable.";
     explanationElement.textContent =
       "The answer service could not be reached, or this AI provider is not set up yet.";
@@ -205,9 +210,11 @@ async function generateAnswer() {
     setStatus("AI unavailable");
 
   } finally {
-    await refreshUsage().catch(() => {});
+    if (controller !== answerController) return;
     solveBtn.disabled = !signedIn || remaining <= 0 || !currentQuestion?.success;
     solveBtn.textContent = "Generate Answer";
+    // Counts returned with the answer are authoritative; a refresh must not hold the button.
+    if (!receivedUsage) void refreshUsage().catch(() => {});
   }
 }
 
@@ -383,8 +390,10 @@ async function initializeAccount() {
     setStatus(signedIn ? "Ready" : "Sign in");
     if (signedIn) {
       document.getElementById("accountEmail").textContent = session.user.email || "";
-      await refreshUsage().catch(error => showError(error.message));
-      await loadCurrentQuestion();
+      await Promise.all([
+        refreshUsage().catch(error => showError(error.message)),
+        loadCurrentQuestion()
+      ]);
     } else { remaining = 0; solveBtn.disabled = true; }
   } catch (error) { showError(error.message); }
 }
