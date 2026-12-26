@@ -81,7 +81,7 @@ function renderQuestion(data) {
   });
 
   solveBtn.disabled = !signedIn || remaining <= 0;
-  setStatus("Question detected");
+  setStatus(signedIn ? "Ready" : "Sign in");
 }
 
 async function loadSavedQuestion() {

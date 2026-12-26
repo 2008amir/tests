@@ -1,5 +1,9 @@
 # Current tasks
 
+- [x] Double floating-panel remaining-count text to 11px and remove “Question detected”; browser simulation and all 55 tests pass. Package version 1.6.2.
+- [ ] Define purchased-account answers after free allowance exhaustion (waiting for the user's clarification; no paid-answer plans exist in the current app).
+- [ ] Investigate remaining incorrect answers (waiting for complete failing questions and correct answers; no perfect-accuracy guarantee).
+
 - [x] Stop indefinite extension loading: 55 tests pass; browser simulation checks successful answers, timeout/retry and floating-panel fallback. Real temporary-account Gemini answer was correct in 1.2 seconds. Native Chrome installation remains unverified.
 - [x] Halve answer-count text sizes (popup 12px, floating panel 5.5px); package version 1.6.1.
 

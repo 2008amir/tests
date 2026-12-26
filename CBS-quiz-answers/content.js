@@ -792,7 +792,7 @@ function showFloatingPanel(result) {
 
   const remainingCount = document.createElement('span');
   remainingCount.id = 'cbs-panel-remaining';
-  remainingCount.style.cssText = 'font-size:5.5px;margin-left:auto;white-space:nowrap';
+  remainingCount.style.cssText = 'font-size:11px;margin-left:auto;white-space:nowrap';
   remainingCount.textContent = result.signInRequired ? 'Sign in' : 'Remaining: Loading…';
   if (Number.isInteger(result.usage?.remaining)) {
     remainingCount.textContent = `Remaining: ${result.usage.remaining}`;
