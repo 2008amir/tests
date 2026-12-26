@@ -1,0 +1,27 @@
+// Runs only on the configured website. Never share account tokens with quiz sites.
+(() => {
+  if (window.top !== window || window.location.origin !== new URL(CBS_SERVER_URL).origin) return;
+  let nonce = null;
+  const send = (action, session) => {
+    if (nonce) window.postMessage({ channel: 'cbs-account-bridge', direction: 'extension', nonce, action, session }, window.location.origin);
+  };
+  window.addEventListener('message', async event => {
+    if (event.source !== window || event.origin !== window.location.origin || event.data?.channel !== 'cbs-account-bridge' || event.data?.direction !== 'website' || typeof event.data.nonce !== 'string') return;
+    const action = event.data.action;
+    if (!['GET_SESSION', 'SET_SESSION'].includes(action)) return;
+    nonce = event.data.nonce;
+    try {
+      const result = await chrome.runtime.sendMessage({ action: `WEBSITE_${action}`, ...(action === 'SET_SESSION' ? { session: event.data.session } : {}) });
+      if (action === 'GET_SESSION' && result?.success) send('SESSION', result.session);
+    } catch { /* An extension update can invalidate the old script; reloading restores it. */ }
+  });
+  chrome.storage.onChanged.addListener((changes, area) => {
+    if (area !== 'local') return;
+    for (const [key, value] of Object.entries(changes)) {
+      if (!key.endsWith('-auth-token')) continue;
+      if (!value.newValue && value.oldValue) send('SIGNED_OUT', null);
+      else if (value.newValue) void chrome.runtime.sendMessage({ action: 'WEBSITE_GET_SESSION' }).then(result => { if (result?.success) send('SESSION', result.session); }).catch(() => {});
+    }
+  });
+  window.postMessage({ channel: 'cbs-account-ready' }, window.location.origin);
+})();

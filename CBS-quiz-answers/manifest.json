@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "CBS-quiz-answers",
-  "version": "1.6.2",
+  "version": "1.7.0",
   "incognito": "not_allowed",
   "description": "AI-powered quiz practice assistant by CodeBreakers.",
   "permissions": [
@@ -37,6 +37,11 @@
   },
   "content_scripts": [
     {
+      "matches": ["https://lovely-possibility-lab.lovable.app/*"],
+      "js": ["config.js", "account-bridge.js"],
+      "run_at": "document_start"
+    },
+    {
       "matches": [
         "http://*/*",
         "https://*/*"
@@ -44,6 +49,7 @@
       "js": [
         "theme.js",
         "answer-match.js",
+        "essay-typing.js",
         "content.js"
       ],
       "run_at": "document_idle"

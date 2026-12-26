@@ -340,6 +340,10 @@ export type Database = {
         Args: { p_browser_id: string; p_user_id: string }
         Returns: Json
       }
+      claim_member_referral: {
+        Args: { p_code: string; p_user_id: string }
+        Returns: boolean
+      }
       complete_member_answer: {
         Args: {
           p_answer: string

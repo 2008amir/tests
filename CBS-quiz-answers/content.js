@@ -583,7 +583,8 @@ function cbsIsAnswerBox(element) {
 }
 
 // Type the answer into the page's answer box for written questions.
-function cbsFillAnswerBox(answer) {
+let cbsTypingRevision = 0;
+async function cbsFillAnswerBox(answer, humanTyping, revision) {
   let box = cbsIsAnswerBox(document.activeElement) ? document.activeElement : null;
 
   if (!box) {
@@ -600,23 +601,34 @@ function cbsFillAnswerBox(answer) {
 
   if (!box) return false;
 
+  const write = text => {
   if (box.isContentEditable) {
-    box.textContent = answer;
+    box.textContent = text;
   } else {
     const prototype = box.tagName === "TEXTAREA"
       ? HTMLTextAreaElement.prototype
       : HTMLInputElement.prototype;
 
     // Use the native setter so pages built with frameworks notice the change.
-    Object.getOwnPropertyDescriptor(prototype, "value").set.call(box, answer);
+    Object.getOwnPropertyDescriptor(prototype, "value").set.call(box, text);
   }
 
   box.dispatchEvent(new Event("input", { bubbles: true }));
+  };
+  if (humanTyping && globalThis.CBSEssayTyping) {
+    const cancel = event => { if (event.isTrusted) cbsTypingRevision++; };
+    box.addEventListener('input', cancel);
+    box.addEventListener('keydown', cancel);
+    try {
+      const done = await CBSEssayTyping.type(answer, write, { level: 3, cancelled: () => revision !== cbsTypingRevision || !box.isConnected });
+      if (!done) return false;
+    } finally { box.removeEventListener('input', cancel); box.removeEventListener('keydown', cancel); }
+  } else write(answer);
   box.dispatchEvent(new Event("change", { bubbles: true }));
   return true;
 }
 
-function applyAnswerToPage(result) {
+async function applyAnswerToPage(result, revision) {
   const options = result.options || [];
 
   if (options.length) {
@@ -637,7 +649,7 @@ function applyAnswerToPage(result) {
       : { done: false, message: "Could not find this option on the page to select it." };
   }
 
-  return cbsFillAnswerBox(result.answer)
+  return (await cbsFillAnswerBox(result.answer, result.type === 'essay' && result.humanTyping !== false, revision))
     ? { done: true, message: "Answer entered in the answer box." }
     : { done: false, message: "No answer box was found on the page." };
 }
@@ -938,18 +950,20 @@ chrome.runtime.onMessage.addListener(
   (message, sender, sendResponse) => {
         if (message.action === "SHOW_ANSWER_PANEL") {
       const result = message.result;
-
-      // Once the answer is in, choose it on the page.
-      const autoSelect =
-        result?.success && !result.loading && result.answer
-          ? applyAnswerToPage(result)
-          : null;
-
-      showFloatingPanel(autoSelect ? { ...result, autoSelect } : result);
+      const revision = ++cbsTypingRevision;
+      showFloatingPanel(result);
+      if (result?.success && !result.loading && result.answer) {
+        void applyAnswerToPage(result, revision).then(autoSelect => {
+          if (revision === cbsTypingRevision) showFloatingPanel({ ...result, autoSelect });
+        }).catch(() => {
+          if (revision === cbsTypingRevision) showFloatingPanel({ ...result, autoSelect: { done: false, message: 'Could not enter the answer. Please copy it from the panel.' } });
+        });
+      }
       sendResponse({ success: true });
       return true;
     }
     if (message.action === "ANALYZE_QUIZ") {
+      cbsTypingRevision++;
       const result = analyzePage();
       chrome.storage.local.set({
         lastResult: result,

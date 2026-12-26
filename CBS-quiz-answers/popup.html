@@ -42,7 +42,7 @@
         <input id="authEmail" type="email" autocomplete="email" required>
         <div id="passwordField">
           <label for="authPassword">Password</label>
-          <input id="authPassword" type="password" autocomplete="current-password" minlength="6" required>
+          <div class="password-input"><input id="authPassword" type="password" autocomplete="current-password" minlength="6" required><button id="togglePassword" type="button" aria-label="Show password" aria-pressed="false">◉</button></div>
         </div>
         <button id="authSubmit" class="primary-btn" type="submit">Login</button>
         <div class="auth-links">
@@ -128,7 +128,7 @@
 
     <footer>
       <span>CodeBreakers</span>
-      <span>Version 1.6.2</span>
+      <span>Version 1.7.0</span>
     </footer>
 
   </main>

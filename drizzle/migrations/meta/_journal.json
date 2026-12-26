@@ -22,6 +22,13 @@
       "when": 1798323552985,
       "tag": "0002_member_website_accounts_credits_history",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1798324580159,
+      "tag": "0003_member_referral_first_answer_rewards",
+      "breakpoints": true
     }
   ]
 }

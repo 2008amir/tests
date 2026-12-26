@@ -204,6 +204,30 @@ chrome.commands.onCommand.addListener(async (command) => {
 chrome.runtime.onMessage.addListener(
   (message, sender, sendResponse) => {
 
+    if (message.action === 'WEBSITE_GET_SESSION' || message.action === 'WEBSITE_SET_SESSION') {
+      let trusted = false;
+      try { trusted = sender.frameId === 0 && new URL(sender.url || '').origin === new URL(CBS_SERVER_URL).origin && !sender.tab?.incognito; } catch {}
+      if (!trusted) { sendResponse({ success: false }); return false; }
+      void (async () => {
+        if (message.action === 'WEBSITE_SET_SESSION') {
+          if (message.session === null) { await CBSAuth.client.auth.signOut({ scope: 'local' }); }
+          else {
+            const session = message.session;
+            if (!session || typeof session.access_token !== 'string' || typeof session.refresh_token !== 'string') throw new Error('Invalid session.');
+            const verified = await CBSAuth.client.auth.getUser(session.access_token);
+            if (verified.error || !verified.data.user) throw new Error('Invalid session.');
+            const { error } = await CBSAuth.client.auth.setSession(session);
+            if (error) throw error;
+          }
+          sendResponse({ success: true });
+        } else {
+          const session = await CBSAuth.session();
+          sendResponse({ success: true, session: session ? { access_token: session.access_token, refresh_token: session.refresh_token } : null });
+        }
+      })().catch(() => sendResponse({ success: false }));
+      return true;
+    }
+
     if (message.action === "GET_USAGE") {
       if (sender.tab?.incognito || chrome.extension?.inIncognitoContext) {
         sendResponse({ success: false, error: 'CBS Quiz Answers is not available in incognito.' });

@@ -291,9 +291,18 @@ function showAuthMode(mode) {
   document.getElementById("authSwitch").textContent = mode === "login" ? "Sign up" : "Login";
   document.getElementById("forgotPassword").classList.toggle("hidden", mode !== "login");
 }
-document.getElementById("loginChoice").addEventListener("click", () => showAuthMode("login"));
-document.getElementById("signupChoice").addEventListener("click", () => showAuthMode("signup"));
-document.getElementById("authSwitch").addEventListener("click", () => showAuthMode(authMode === "login" ? "signup" : "login"));
+function openWebsiteAccount() {
+  chrome.tabs.create({ url: `${CBS_SERVER_URL}/auth?mode=signup` });
+}
+document.getElementById("loginChoice").addEventListener("click", openWebsiteAccount);
+document.getElementById("signupChoice").addEventListener("click", openWebsiteAccount);
+document.getElementById("authSwitch").addEventListener("click", openWebsiteAccount);
+document.getElementById("togglePassword").addEventListener("click", event => {
+  const visible = passwordInput.type === "password";
+  passwordInput.type = visible ? "text" : "password";
+  event.currentTarget.setAttribute("aria-label", visible ? "Hide password" : "Show password");
+  event.currentTarget.setAttribute("aria-pressed", String(visible));
+});
 document.getElementById("forgotPassword").addEventListener("click", () => showAuthMode("forgot"));
 document.getElementById("authBack").addEventListener("click", () => {
   authForm.classList.add("hidden");
