@@ -65,7 +65,7 @@ async function fetchForAccount(url, options) {
   if (response.ok && url.endsWith('/api/public/account')) {
     const data = await response.clone().json();
     if (data.browserToken) await chrome.storage.local.set({ browserToken: data.browserToken });
-    if (data.preferences) await chrome.storage.local.set({ humanTyping: data.preferences.human_typing, selectedTheme: data.preferences.theme });
+    if (data.preferences) await chrome.storage.local.set({ humanTyping: data.preferences.human_typing, selectedTheme: data.preferences.theme, selectedProvider: data.preferences.ai_provider });
   }
   if (response.status === 401) await client.auth.signOut({ scope: 'local' });
   return response;

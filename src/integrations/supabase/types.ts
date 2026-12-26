@@ -188,6 +188,28 @@ export type Database = {
         }
         Relationships: []
       }
+      extension_feedback: {
+        Row: {
+          created_at: string
+          details: string
+          id: string
+          reason: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          details?: string
+          id?: string
+          reason: string
+        }
+        Update: {
+          created_at?: string
+          details?: string
+          id?: string
+          reason?: string
+        }
+        Relationships: []
+      }
       member_referrals: {
         Row: {
           created_at: string
@@ -257,6 +279,7 @@ export type Database = {
       }
       profiles: {
         Row: {
+          ai_provider: string
           created_at: string
           display_name: string
           human_typing: boolean
@@ -266,6 +289,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          ai_provider?: string
           created_at?: string
           display_name?: string
           human_typing?: boolean
@@ -274,6 +298,7 @@ export type Database = {
           theme?: string
         }
         Update: {
+          ai_provider?: string
           created_at?: string
           display_name?: string
           human_typing?: boolean

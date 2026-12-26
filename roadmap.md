@@ -12,3 +12,9 @@
 - [ ] Complete Google sign-in and native Chrome installation checks (requires the user's Google sign-in and installed extension).
 - [ ] Owner review of drafted privacy policy and terms.
 - [ ] Investigate remaining wrong answers (waiting for full questions and correct answers; no perfect-accuracy promise).
+
+## Current redesign
+- [ ] Light-first website and extension redesign, with member pages inside Menu.
+- [ ] Shared saved appearance and AI selection, with Gemini fallback.
+- [ ] Install welcome and uninstall goodbye with private removal feedback and a one-day improvement target for every reason.
+- [ ] Tests, browser checks, extension package and commit.

@@ -3,7 +3,7 @@ const MENU_ID = "cbs-solve-quiz";
 importScripts("config.js", "auth-client.js"); // defines CBS_API_URL
 
 // Create the right-click menu.
-chrome.runtime.onInstalled.addListener(() => {
+chrome.runtime.onInstalled.addListener(details => {
   chrome.contextMenus.removeAll(() => {
     chrome.contextMenus.create({
       id: MENU_ID,
@@ -12,8 +12,12 @@ chrome.runtime.onInstalled.addListener(() => {
     });
   });
 
+  if(details.reason === 'install') void chrome.tabs.create({url:`${CBS_SERVER_URL}/welcome`});
+  void chrome.runtime.setUninstallURL(`${CBS_SERVER_URL}/goodbye`);
   console.log("CBS-quiz-answers installed.");
 });
+
+chrome.runtime.onStartup?.addListener(() => { void chrome.runtime.setUninstallURL(`${CBS_SERVER_URL}/goodbye`); });
 
 // Display an error in the floating panel.
 async function showError(tabId, message) {
@@ -203,6 +207,22 @@ chrome.commands.onCommand.addListener(async (command) => {
 // Messages from popup and other extension scripts.
 chrome.runtime.onMessage.addListener(
   (message, sender, sendResponse) => {
+
+    if (message.action === 'UPDATE_PREFERENCES' || message.action === 'WEBSITE_SET_PREFERENCES') {
+      if (message.action === 'WEBSITE_SET_PREFERENCES') {
+        let trusted=false;try{trusted=sender.frameId===0 && new URL(sender.url||'').origin===new URL(CBS_SERVER_URL).origin && !sender.tab?.incognito;}catch{}
+        if(!trusted){sendResponse({success:false});return false;}
+      } else if(sender.tab) { sendResponse({success:false});return false; }
+      void (async()=>{
+        const preferences=message.preferences;
+        if(!preferences || (preferences.theme && !['light','dark','glass'].includes(preferences.theme)) || (preferences.aiProvider && !['multi','gemini','openai','openrouter','groq'].includes(preferences.aiProvider))) throw new Error('Invalid preferences.');
+        const session=await CBSAuth.session();
+        if(session){const response=await CBSAuth.apiFetch(`${CBS_SERVER_URL}/api/public/account`,{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({...preferences.theme?{theme:preferences.theme}:{},...preferences.aiProvider?{ai_provider:preferences.aiProvider}:{}})});if(!response.ok)throw new Error('Your preferences could not be saved. Please retry.');}
+        await chrome.storage.local.set({...preferences.theme?{selectedTheme:preferences.theme}:{},...preferences.aiProvider?{selectedProvider:preferences.aiProvider}:{}});
+        sendResponse({success:true});
+      })().catch(error=>sendResponse({success:false,error:error.message}));
+      return true;
+    }
 
     if (message.action === 'WEBSITE_GET_SESSION' || message.action === 'WEBSITE_SET_SESSION') {
       let trusted = false;

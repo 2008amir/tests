@@ -20,7 +20,7 @@ CBSTheme.subscribe(theme => {
   CBSTheme.apply(document.body, theme);
   themeSelect.value = theme;
 });
-themeSelect.addEventListener("change", () => CBSTheme.set(themeSelect.value));
+themeSelect.addEventListener("change", () => { void CBSTheme.set(themeSelect.value).catch(error=>showError(error.message)); });
 
 let currentQuestion = null;
 let signedIn = false;
@@ -35,11 +35,7 @@ async function loadProviderPreference() {
   providerSelect.value = saved.selectedProvider || "gemini";
 }
 
-providerSelect.addEventListener("change", async () => {
-  await chrome.storage.local.set({
-    selectedProvider: providerSelect.value
-  });
-});
+
 
 function showError(message) {
   errorElement.textContent = message;
@@ -248,10 +244,10 @@ analyzeBtn.addEventListener("click", analyzeCurrentPage);
 solveBtn.addEventListener("click", generateAnswer);
 clearBtn.addEventListener("click", clearResults);
 providerSelect.addEventListener("change", async () => {
-  await chrome.storage.local.set({
-    selectedProvider: providerSelect.value
-  });
+  const result=await chrome.runtime.sendMessage({action:'UPDATE_PREFERENCES',preferences:{aiProvider:providerSelect.value}});
+  if(!result?.success) {showError(result?.error||'Your AI selection could not be saved.');await loadProviderPreference();}
 });
+chrome.storage.onChanged.addListener((changes,area)=>{if(area==='local' && changes.selectedProvider) providerSelect.value=changes.selectedProvider.newValue||'gemini';});
 
 // Show the question that is on the page now; the saved one may be from an earlier question.
 async function loadCurrentQuestion() {

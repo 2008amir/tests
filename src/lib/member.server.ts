@@ -24,7 +24,7 @@ export async function memberSnapshot(userId: string, client: SupabaseClient<Data
   await claimReferral(userId);
   const browserId = await websiteBrowser(userId);
   const [profile, stats, subscription, grants] = await Promise.all([
-    client.from('profiles').select('id,display_name,theme,human_typing,referral_code').eq('id', userId).single(),
+    client.from('profiles').select('id,display_name,theme,human_typing,referral_code,ai_provider').eq('id', userId).single(),
     accountStats(userId, browserId),
     client.from('member_subscriptions').select('id,plan,interval,starts_at,ends_at,expires_at,status').eq('user_id', userId).eq('status', 'active').gt('expires_at', new Date().toISOString()).order('starts_at', { ascending: false }).limit(1).maybeSingle(),
     client.from('answer_credit_grants').select('id,source,credits,starts_at,expires_at').eq('user_id', userId).order('created_at', { ascending: false }).limit(20),

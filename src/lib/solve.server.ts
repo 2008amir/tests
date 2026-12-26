@@ -323,16 +323,21 @@ function message(error: unknown): string {
   return error instanceof SolveError ? error.message : "The AI could not generate an answer.";
 }
 
+export function resolveProvider(provider: Provider): Provider {
+  return provider !== 'multi' && !process.env[PROVIDER_CONFIG[provider].keyName] ? 'gemini' : provider;
+}
+
 export async function solveQuestion(
   input: SolveInput,
   signal?: AbortSignal,
 ): Promise<SolveResult> {
   const request: Request = { prompt: buildPrompt(input), brief: input.brief, options: input.options, signal };
 
-  if (input.provider !== "multi") {
+  const selectedProvider = resolveProvider(input.provider);
+  if (selectedProvider !== "multi") {
     try {
-      const result = await solveWith(input.provider, request);
-      return { success: true, ...result, provider: input.provider };
+      const result = await solveWith(selectedProvider, request);
+      return { success: true, ...result, provider: selectedProvider };
     } catch (error) {
       return { success: false, error: message(error) };
     }

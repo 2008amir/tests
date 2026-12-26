@@ -9,8 +9,8 @@ export const getMember = createServerFn({ method: 'GET' }).middleware([requireSu
 export const getHistory = createServerFn({ method: 'GET' }).middleware([requireSupabaseAuth]).inputValidator(pageSchema).handler(({ context, data }) => memberHistory(context.userId, context.supabase, data.page));
 export const getUsageChart = createServerFn({ method: 'GET' }).middleware([requireSupabaseAuth]).inputValidator(z.object({ offset: z.number().int().min(0).max(1200) })).handler(({ context, data }) => memberChart(context.userId, context.supabase, data.offset));
 export const getReferrals = createServerFn({ method: 'GET' }).middleware([requireSupabaseAuth]).inputValidator(pageSchema).handler(({ context, data }) => memberReferrals(context.userId, data.page));
-export const savePreferences = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth]).inputValidator(z.object({ displayName: z.string().trim().min(1).max(80), theme: z.enum(['dark', 'light', 'glass']), humanTyping: z.boolean() })).handler(async ({ context, data }) => {
-  const { error } = await context.supabase.from('profiles').update({ display_name: data.displayName, theme: data.theme, human_typing: data.humanTyping }).eq('id', context.userId);
+export const savePreferences = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth]).inputValidator(z.object({ displayName: z.string().trim().min(1).max(80), theme: z.enum(['dark', 'light', 'glass']), humanTyping: z.boolean(), aiProvider: z.enum(['multi','gemini','openai','openrouter','groq']).default('gemini') })).handler(async ({ context, data }) => {
+  const { error } = await context.supabase.from('profiles').update({ display_name: data.displayName, theme: data.theme, human_typing: data.humanTyping, ai_provider: data.aiProvider }).eq('id', context.userId);
   if (error) throw new Error('Your settings could not be saved. Please retry.');
   return { success: true };
 });
