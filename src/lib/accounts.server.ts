@@ -37,16 +37,16 @@ export async function accountStats(userId: string, browserId: string) {
   return data;
 }
 
-export async function solveForAccount(userId: string, input: SolveInput, signal: AbortSignal | undefined, browserId: string) {
+export async function solveForAccount(userId: string, input: SolveInput, signal: AbortSignal | undefined, browserId: string, test = false) {
   const { supabaseAdmin } = await import('@/integrations/supabase/client.server');
-  const { data: reservation, error } = await supabaseAdmin.rpc('reserve_browser_answer', { p_user_id: userId, p_browser_id: browserId });
+  const { data: reservation, error } = await supabaseAdmin.rpc(test ? 'reserve_test_answer' : 'reserve_browser_answer', { p_user_id: userId, p_browser_id: browserId });
   if (error) throw new AccountError('Your answer allowance could not be checked. Please try again.', 503);
-  if (!reservation) return { success: false as const, error: 'The 15 free answers for this account or browser have been used today. Your allowance resets at midnight UTC.', status: 429 };
+  if (!reservation) return { success: false as const, error: 'No answer credits remain. Your daily answers reset at midnight UTC. Payments are not available yet.', status: 429 };
   let completed = false;
   try {
     const result = await solveQuestion(input, signal);
     if (!result.success || signal?.aborted) return result.success ? { success: false as const, error: 'This request was cancelled.', status: 499 } : result;
-    const { data: finished, error: finishError } = await supabaseAdmin.rpc('finish_answer', { p_user_id: userId, p_request_id: reservation, p_success: true });
+    const { data: finished, error: finishError } = await supabaseAdmin.rpc('complete_member_answer', { p_user_id: userId, p_request_id: reservation, p_question: input.question, p_answer: result.answer, p_explanation: result.explanation, p_provider: result.provider, p_confidence: result.confidence });
     if (finishError || !finished) throw new AccountError('The answer could not be saved. Please try again.', 503);
     completed = true;
     return { ...result, usage: await accountStats(userId, browserId) };

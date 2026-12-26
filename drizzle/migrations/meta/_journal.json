@@ -15,6 +15,13 @@
       "when": 1798294996715,
       "tag": "0001_shared_browser_answer_allowance",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1798323552985,
+      "tag": "0002_member_website_accounts_credits_history",
+      "breakpoints": true
     }
   ]
 }

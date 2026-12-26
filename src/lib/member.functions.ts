@@ -1,0 +1,20 @@
+import { createServerFn } from '@tanstack/react-start';
+import { z } from 'zod';
+import { requireSupabaseAuth } from '@/integrations/supabase/auth-middleware';
+import { captureReferral, memberSnapshot, memberHistory, memberChart, memberReferrals, visitorStats, solveVisitor, solveMemberTest } from './member.server';
+import { parseSolveInput } from './quiz';
+const pageSchema = z.object({ page: z.number().int().min(0).max(100000) });
+const solveValidator = (data: unknown) => { const parsed = parseSolveInput(data); if (!parsed.ok) throw new Error(parsed.error); return parsed.input; };
+export const getMember = createServerFn({ method: 'GET' }).middleware([requireSupabaseAuth]).handler(({ context }) => memberSnapshot(context.userId, context.supabase));
+export const getHistory = createServerFn({ method: 'GET' }).middleware([requireSupabaseAuth]).inputValidator(pageSchema).handler(({ context, data }) => memberHistory(context.userId, context.supabase, data.page));
+export const getUsageChart = createServerFn({ method: 'GET' }).middleware([requireSupabaseAuth]).inputValidator(z.object({ offset: z.number().int().min(0).max(1200) })).handler(({ context, data }) => memberChart(context.userId, context.supabase, data.offset));
+export const getReferrals = createServerFn({ method: 'GET' }).middleware([requireSupabaseAuth]).inputValidator(pageSchema).handler(({ context, data }) => memberReferrals(context.userId, data.page));
+export const savePreferences = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth]).inputValidator(z.object({ displayName: z.string().trim().min(1).max(80), theme: z.enum(['dark', 'light', 'glass']), humanTyping: z.boolean() })).handler(async ({ context, data }) => {
+  const { error } = await context.supabase.from('profiles').update({ display_name: data.displayName, theme: data.theme, human_typing: data.humanTyping }).eq('id', context.userId);
+  if (error) throw new Error('Your settings could not be saved. Please retry.');
+  return { success: true };
+});
+export const storeReferral = createServerFn({ method: 'POST' }).inputValidator(z.object({ code: z.string().regex(/^[a-zA-Z0-9]{16}$/) })).handler(({ data }) => captureReferral(data.code));
+export const getVisitorStats = createServerFn({ method: 'GET' }).handler(() => visitorStats());
+export const visitorSolve = createServerFn({ method: 'POST' }).inputValidator(solveValidator).handler(({ data }) => solveVisitor(data));
+export const memberTestSolve = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth]).inputValidator(solveValidator).handler(({ data, context }) => solveMemberTest(context.userId, data));
