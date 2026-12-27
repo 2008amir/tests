@@ -9,7 +9,7 @@ body {
   min-height: 520px;
   background: var(--cbs-bg);
   color: var(--cbs-text);
-  font-family: Arial, sans-serif;
+  font-family: "Segoe UI", system-ui, sans-serif;
 }
 
 .app {
@@ -35,8 +35,8 @@ body {
   display: grid;
   place-items: center;
   border-radius: 13px;
-  background: linear-gradient(135deg, #22d3ee, #8b5cf6);
-  color: white;
+  background: var(--cbs-accent);
+  color: var(--cbs-bg);
   font-weight: 800;
 }
 
@@ -96,8 +96,8 @@ button {
 
 .primary-btn {
   flex: 1;
-  background: linear-gradient(135deg, #22d3ee, #3b82f6);
-  color: #07111f;
+  background: var(--cbs-accent);
+  color: var(--cbs-bg);
 }
 
 .secondary-btn {
@@ -256,3 +256,31 @@ input:focus-visible { outline: 2px solid var(--cbs-accent); outline-offset: 2px;
 .password-input { position: relative; }
 .password-input input { padding-right: 44px; }
 .password-input button { position:absolute; right:0; top:0; bottom:0; width:40px; background:transparent; border:0; color:var(--cbs-muted); cursor:pointer; }
+
+/* Calm cards and an orderly two-column action row. */
+.app { padding: 22px; }
+.header { align-items: flex-start; gap: 16px; padding-bottom: 18px; border-bottom: 1px solid var(--cbs-border); }
+.logo { width: 40px; height: 40px; border-radius: 14px; box-shadow: 0 5px 14px color-mix(in srgb,var(--cbs-accent) 18%,transparent); }
+.brand h1 { font-size: 15px; letter-spacing: -.3px; }
+.header-tools { width: 100%; justify-content: flex-end; }
+.header-tools .status { margin-right: auto; order: -1; background: var(--cbs-soft); }
+.header-tools select { width: 90px; border-radius: 10px; }
+.auth-section { padding: 24px; border-radius: 20px; box-shadow: 0 8px 25px color-mix(in srgb,var(--cbs-accent) 5%,transparent); }
+.auth-section h2 { font-size: 24px; letter-spacing: -.7px; line-height: 1.25; }
+.auth-section p { line-height: 1.8; }
+.usage-section { border: 0; border-radius: 16px; background: var(--cbs-soft); padding: 18px 10px; }
+.usage-section div + div { border-left: 1px solid var(--cbs-border); }
+.usage-section span { line-height: 1.5; }
+.ai-section,.question-section,.answer-section { padding: 18px; border-radius: 18px; box-shadow: 0 5px 18px color-mix(in srgb,var(--cbs-accent) 4%,transparent); }
+.ai-section h3 { font-size: 14px; }
+.ai-section label { margin-top: 6px; }
+.controls { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px; }
+.controls .primary-btn { border-radius: 12px; min-height: 44px; }
+#analyzeBtn { background: var(--cbs-soft); color: var(--cbs-accent); }
+.question-box,.answer-box { padding: 14px; border-radius: 12px; line-height: 1.75; }
+.answer-section { border-color: var(--cbs-answerBorder); }
+#answer { background: var(--cbs-answer); color: var(--cbs-answerText); border-color: var(--cbs-answerBorder); }
+#refreshUsageBtn { display: block; margin: 8px auto; background: transparent; color: var(--cbs-muted); font-size: 10px; padding: 4px; }
+.account-email { text-align: center; }
+#usageMessage { font-size: 11px; color: var(--cbs-muted); text-align: center; }
+footer { padding-top: 18px; }

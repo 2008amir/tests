@@ -13,6 +13,7 @@
     try {
       const result = await chrome.runtime.sendMessage({ action: `WEBSITE_${action}`, ...(action === 'SET_SESSION' ? { session: event.data.session } : {}), ...(action === 'SET_PREFERENCES' ? { preferences: event.data.preferences } : {}) });
       if (action === 'GET_SESSION' && result?.success) send('SESSION', result.session);
+      if(result?.success) send('PREFERENCES',null,await awaitPreferences());
     } catch { /* An extension update can invalidate the old script; reloading restores it. */ }
   });
   const awaitPreferences = async () => {const saved=await chrome.storage.local.get(['selectedTheme','selectedProvider']);return {theme:saved.selectedTheme||'light',aiProvider:saved.selectedProvider||'gemini'};};

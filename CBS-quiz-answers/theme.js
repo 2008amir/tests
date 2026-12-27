@@ -1,54 +1,52 @@
-// Shared appearance for the popup and the in-page answer panel.
+// One light-first palette for the popup and floating answer panel.
 globalThis.CBSTheme = (() => {
   const palettes = {
-    dark: {
-      bg: "#0b1020", card: "#111c30", inset: "#0b1426", soft: "#17243a",
-      text: "#f8fafc", muted: "#a6b5ca", border: "#334155", accent: "#67e8f9",
-      answer: "#172554", answerText: "#bfdbfe", answerBorder: "#2563eb",
-      error: "#fecdd3", errorBg: "#3b1723", errorBorder: "#9f334a",
-      success: "#34d399", warning: "#fbbf24", blur: "none", scheme: "dark"
-    },
     light: {
-      bg: "#ffffff", card: "#f8fafc", inset: "#ffffff", soft: "#e2e8f0",
-      text: "#0f172a", muted: "#475569", border: "#cbd5e1", accent: "#0369a1",
-      answer: "#eff6ff", answerText: "#1e40af", answerBorder: "#93c5fd",
-      error: "#9f1239", errorBg: "#fff1f2", errorBorder: "#fda4af",
-      success: "#047857", warning: "#92400e", blur: "none", scheme: "light"
+      bg: '#faf8fc', card: '#ffffff', inset: '#fcfbfe', soft: '#f0eaf8',
+      text: '#30213f', muted: '#756582', border: '#e6deef', accent: '#7543bd',
+      answer: '#f4effc', answerText: '#55308b', answerBorder: '#d9c6f2',
+      error: '#a92d50', errorBg: '#fff1f5', errorBorder: '#f2c4d2',
+      success: '#207857', warning: '#8a611e', blur: 'none', scheme: 'light'
+    },
+    dark: {
+      bg: '#1d1628', card: '#292034', inset: '#211a2c', soft: '#392b48',
+      text: '#f6efff', muted: '#c0acce', border: '#4a385d', accent: '#caa5fb',
+      answer: '#352345', answerText: '#e3ccff', answerBorder: '#76519c',
+      error: '#ffb3ca', errorBg: '#482437', errorBorder: '#a85573',
+      success: '#86d8b6', warning: '#edd19b', blur: 'none', scheme: 'dark'
     },
     glass: {
-      bg: "rgba(15,23,42,.72)", card: "rgba(30,41,59,.58)",
-      inset: "rgba(15,23,42,.45)", soft: "rgba(71,85,105,.5)",
-      text: "#ffffff", muted: "#d1dbea", border: "rgba(226,232,240,.32)", accent: "#a5f3fc",
-      answer: "rgba(30,64,175,.35)", answerText: "#eff6ff", answerBorder: "rgba(147,197,253,.6)",
-      error: "#fecdd3", errorBg: "rgba(136,19,55,.45)", errorBorder: "#fb7185",
-      success: "#6ee7b7", warning: "#fde68a", blur: "blur(18px)", scheme: "dark"
+      bg: 'rgba(250,247,255,.78)', card: 'rgba(255,255,255,.7)',
+      inset: 'rgba(255,255,255,.55)', soft: 'rgba(230,218,247,.6)',
+      text: '#30213f', muted: '#685578', border: 'rgba(178,146,212,.45)', accent: '#7040b6',
+      answer: 'rgba(238,226,255,.68)', answerText: '#55308b', answerBorder: 'rgba(174,134,226,.6)',
+      error: '#a92d50', errorBg: 'rgba(255,237,244,.8)', errorBorder: '#efb6c9',
+      success: '#207857', warning: '#8a611e', blur: 'blur(20px)', scheme: 'light'
     }
   };
-  let current = "dark";
+  let current = 'light';
   const subscribers = new Set();
-  const normalize = value => Object.hasOwn(palettes, value) ? value : "dark";
+  const normalize = value => Object.hasOwn(palettes, value) ? value : 'light';
   function apply(element, value = current) {
     const theme = normalize(value);
     element.dataset.cbsTheme = theme;
-    for (const [key, color] of Object.entries(palettes[theme])) {
-      element.style.setProperty(`--cbs-${key}`, color);
-    }
+    for (const [key, color] of Object.entries(palettes[theme])) element.style.setProperty(`--cbs-${key}`, color);
     element.style.colorScheme = palettes[theme].scheme;
   }
-  function update(value) {
-    current = normalize(value);
-    subscribers.forEach(listener => listener(current));
-  }
-  const ready = chrome.storage.local.get("selectedTheme").then(saved => update(saved.selectedTheme));
-  chrome.storage.onChanged.addListener((changes, area) => {
-    if (area === "local" && changes.selectedTheme) update(changes.selectedTheme.newValue);
-  });
+  function update(value) { current = normalize(value); subscribers.forEach(listener => listener(current)); }
+  const ready = chrome.storage.local.get('selectedTheme').then(saved => update(saved.selectedTheme));
+  chrome.storage.onChanged.addListener((changes, area) => { if (area === 'local' && changes.selectedTheme) update(changes.selectedTheme.newValue); });
   return {
     apply, ready,
     subscribe(listener) { subscribers.add(listener); listener(current); },
     async set(value) {
-      update(value);
-      await chrome.storage.local.set({ selectedTheme: current });
+      const next=normalize(value);
+      if (chrome.runtime?.sendMessage) {
+        const result=await chrome.runtime.sendMessage({action:'UPDATE_PREFERENCES',preferences:{theme:next}});
+        if(!result?.success) throw new Error(result?.error||'Your appearance could not be saved. Please retry.');
+      }
+      await chrome.storage.local.set({selectedTheme:next});
+      update(next);
     }
   };
 })();

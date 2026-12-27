@@ -43,6 +43,13 @@
       "when": 1798325934017,
       "tag": "0005_shared_appearance_provider_and_removal_feedback",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1798364413822,
+      "tag": "0006_allow_member_ai_preference_updates",
+      "breakpoints": true
     }
   ]
 }

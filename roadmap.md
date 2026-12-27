@@ -14,7 +14,7 @@
 - [ ] Investigate remaining wrong answers (waiting for full questions and correct answers; no perfect-accuracy promise).
 
 ## Current redesign
-- [ ] Light-first website and extension redesign, with member pages inside Menu.
-- [ ] Shared saved appearance and AI selection, with Gemini fallback.
-- [ ] Install welcome and uninstall goodbye with private removal feedback and a one-day improvement target for every reason.
-- [ ] Tests, browser checks, extension package and commit.
+- [x] Light-first website and extension redesign, with member pages inside Menu.
+- [x] Shared saved appearance and AI selection, with Gemini fallback.
+- [x] Install welcome and uninstall goodbye with private removal feedback and a one-day improvement target for every reason.
+- [x] Tests and browser checks: real temporary member, both preference-sharing directions and popup simulations; extension 1.8.0 packaged.

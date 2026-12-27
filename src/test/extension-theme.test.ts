@@ -26,12 +26,12 @@ function setup(saved?: string) {
 }
 
 describe("shared extension themes", () => {
-  it("defaults to the original dark theme", async () => {
+  it("defaults to the new light theme", async () => {
     const { theme } = setup();
     await theme.ready;
     const element = document.createElement("div");
     theme.apply(element);
-    expect(element.dataset["cbsTheme"]).toBe("dark");
+    expect(element.dataset["cbsTheme"]).toBe("light");
   });
 
   it("restores the saved theme and persists changes", async () => {

@@ -1,0 +1,1 @@
+GRANT UPDATE(ai_provider) ON public.profiles TO authenticated;

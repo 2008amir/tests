@@ -32,6 +32,15 @@ export function AccountProvider({ children }: { children: ReactNode }) {
     void supabase.auth.getSession().then(({ data }) => { if (active) { setUser(data.session?.user ?? null); setReady(true); } });
     return () => { active = false; subscription.unsubscribe(); };
   }, [queryClient, router]);
+  useEffect(() => {
+    let active = true;
+    if (user) {
+      void supabase.from('profiles').select('theme').eq('id',user.id).single().then(({data}) => {
+        if(active && data && ['light','dark','glass'].includes(data.theme)) document.documentElement.dataset['siteTheme']=data.theme;
+      });
+    } else if (ready) document.documentElement.dataset['siteTheme']='light';
+    return () => {active=false;};
+  },[user?.id,ready]);
   return <AccountContext.Provider value={{ user, ready, recovery }}><SharedLogin />{children}</AccountContext.Provider>;
 }
 export function useAccount() { return useContext(AccountContext); }

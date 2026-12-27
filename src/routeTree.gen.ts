@@ -14,11 +14,13 @@ import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/
 import { Route as AboutRouteImport } from './routes/about'
 import { Route as AuthRouteImport } from './routes/auth'
 import { Route as ContactsRouteImport } from './routes/contacts'
+import { Route as GoodbyeRouteImport } from './routes/goodbye'
 import { Route as PricingRouteImport } from './routes/pricing'
 import { Route as PrivacyRouteImport } from './routes/privacy'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as TermsRouteImport } from './routes/terms'
 import { Route as TestRouteImport } from './routes/test'
+import { Route as WelcomeRouteImport } from './routes/welcome'
 import { Route as AuthenticatedBillingRouteImport } from './routes/_authenticated/billing'
 import { Route as AuthenticatedDashboardRouteImport } from './routes/_authenticated/dashboard'
 import { Route as AuthenticatedHistoryRouteImport } from './routes/_authenticated/history'
@@ -53,6 +55,11 @@ const ContactsRoute = ContactsRouteImport.update({
   path: '/contacts',
   getParentRoute: () => rootRouteImport,
 } as any)
+const GoodbyeRoute = GoodbyeRouteImport.update({
+  id: '/goodbye',
+  path: '/goodbye',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const PricingRoute = PricingRouteImport.update({
   id: '/pricing',
   path: '/pricing',
@@ -76,6 +83,11 @@ const TermsRoute = TermsRouteImport.update({
 const TestRoute = TestRouteImport.update({
   id: '/test',
   path: '/test',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const WelcomeRoute = WelcomeRouteImport.update({
+  id: '/welcome',
+  path: '/welcome',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AuthenticatedBillingRoute = AuthenticatedBillingRouteImport.update({
@@ -129,11 +141,13 @@ export interface FileRoutesByFullPath {
   '/about': typeof AboutRoute
   '/auth': typeof AuthRoute
   '/contacts': typeof ContactsRoute
+  '/goodbye': typeof GoodbyeRoute
   '/pricing': typeof PricingRoute
   '/privacy': typeof PrivacyRoute
   '/reset-password': typeof ResetPasswordRoute
   '/terms': typeof TermsRoute
   '/test': typeof TestRoute
+  '/welcome': typeof WelcomeRoute
   '/billing': typeof AuthenticatedBillingRoute
   '/dashboard': typeof AuthenticatedDashboardRoute
   '/history': typeof AuthenticatedHistoryRoute
@@ -149,11 +163,13 @@ export interface FileRoutesByTo {
   '/about': typeof AboutRoute
   '/auth': typeof AuthRoute
   '/contacts': typeof ContactsRoute
+  '/goodbye': typeof GoodbyeRoute
   '/pricing': typeof PricingRoute
   '/privacy': typeof PrivacyRoute
   '/reset-password': typeof ResetPasswordRoute
   '/terms': typeof TermsRoute
   '/test': typeof TestRoute
+  '/welcome': typeof WelcomeRoute
   '/billing': typeof AuthenticatedBillingRoute
   '/dashboard': typeof AuthenticatedDashboardRoute
   '/history': typeof AuthenticatedHistoryRoute
@@ -171,11 +187,13 @@ export interface FileRoutesById {
   '/about': typeof AboutRoute
   '/auth': typeof AuthRoute
   '/contacts': typeof ContactsRoute
+  '/goodbye': typeof GoodbyeRoute
   '/pricing': typeof PricingRoute
   '/privacy': typeof PrivacyRoute
   '/reset-password': typeof ResetPasswordRoute
   '/terms': typeof TermsRoute
   '/test': typeof TestRoute
+  '/welcome': typeof WelcomeRoute
   '/_authenticated/billing': typeof AuthenticatedBillingRoute
   '/_authenticated/dashboard': typeof AuthenticatedDashboardRoute
   '/_authenticated/history': typeof AuthenticatedHistoryRoute
@@ -193,11 +211,13 @@ export interface FileRouteTypes {
     | '/about'
     | '/auth'
     | '/contacts'
+    | '/goodbye'
     | '/pricing'
     | '/privacy'
     | '/reset-password'
     | '/terms'
     | '/test'
+    | '/welcome'
     | '/billing'
     | '/dashboard'
     | '/history'
@@ -213,11 +233,13 @@ export interface FileRouteTypes {
     | '/about'
     | '/auth'
     | '/contacts'
+    | '/goodbye'
     | '/pricing'
     | '/privacy'
     | '/reset-password'
     | '/terms'
     | '/test'
+    | '/welcome'
     | '/billing'
     | '/dashboard'
     | '/history'
@@ -234,11 +256,13 @@ export interface FileRouteTypes {
     | '/about'
     | '/auth'
     | '/contacts'
+    | '/goodbye'
     | '/pricing'
     | '/privacy'
     | '/reset-password'
     | '/terms'
     | '/test'
+    | '/welcome'
     | '/_authenticated/billing'
     | '/_authenticated/dashboard'
     | '/_authenticated/history'
@@ -256,11 +280,13 @@ export interface RootRouteChildren {
   AboutRoute: typeof AboutRoute
   AuthRoute: typeof AuthRoute
   ContactsRoute: typeof ContactsRoute
+  GoodbyeRoute: typeof GoodbyeRoute
   PricingRoute: typeof PricingRoute
   PrivacyRoute: typeof PrivacyRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
   TermsRoute: typeof TermsRoute
   TestRoute: typeof TestRoute
+  WelcomeRoute: typeof WelcomeRoute
   ApiPublicAccountRoute: typeof ApiPublicAccountRoute
   ApiPublicSolveRoute: typeof ApiPublicSolveRoute
 }
@@ -302,6 +328,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ContactsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/goodbye': {
+      id: '/goodbye'
+      path: '/goodbye'
+      fullPath: '/goodbye'
+      preLoaderRoute: typeof GoodbyeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/pricing': {
       id: '/pricing'
       path: '/pricing'
@@ -335,6 +368,13 @@ declare module '@tanstack/react-router' {
       path: '/test'
       fullPath: '/test'
       preLoaderRoute: typeof TestRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/welcome': {
+      id: '/welcome'
+      path: '/welcome'
+      fullPath: '/welcome'
+      preLoaderRoute: typeof WelcomeRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/_authenticated/billing': {
@@ -432,11 +472,13 @@ const rootRouteChildren: RootRouteChildren = {
   AboutRoute: AboutRoute,
   AuthRoute: AuthRoute,
   ContactsRoute: ContactsRoute,
+  GoodbyeRoute: GoodbyeRoute,
   PricingRoute: PricingRoute,
   PrivacyRoute: PrivacyRoute,
   ResetPasswordRoute: ResetPasswordRoute,
   TermsRoute: TermsRoute,
   TestRoute: TestRoute,
+  WelcomeRoute: WelcomeRoute,
   ApiPublicAccountRoute: ApiPublicAccountRoute,
   ApiPublicSolveRoute: ApiPublicSolveRoute,
 }

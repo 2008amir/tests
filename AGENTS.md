@@ -44,3 +44,5 @@ use the editor.
 
 - Member website data lives in `member.*` and membership credit rules in service-role-only SQL reservations; public tests use server-issued HTTP-only visitor identifiers. Why: histories and allowances must persist and cannot be changed by clients.
 - Shared website/extension sessions use a content-script bridge restricted to the configured published website and top frame; tokens never go in URLs or messages to quiz sites. Why: share one account without leaking credentials to arbitrary pages.
+
+- Appearance and AI selection persist on profiles; extension changes use the authenticated account endpoint and website-scoped preference bridge, with local storage as its view cache. Why: both surfaces must show one account preference.

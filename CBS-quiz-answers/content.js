@@ -685,9 +685,9 @@ function showFloatingPanel(result) {
       color: var(--cbs-text);
       border: 1px solid var(--cbs-border);
       backdrop-filter: var(--cbs-blur);
-      border-radius: 15px;
-      box-shadow: 0 15px 50px rgba(0,0,0,.45);
-      font-family: Arial, sans-serif;
+      border-radius: 22px;
+      box-shadow: 0 18px 55px color-mix(in srgb, var(--cbs-accent) 18%, transparent);
+      font-family: "Segoe UI", system-ui, sans-serif;
       font-size: 14px;
     }
 
@@ -721,7 +721,7 @@ function showFloatingPanel(result) {
     }
 
     #cbs-panel-content {
-      padding: 17px;
+      padding: 22px;
     }
 
     .cbs-panel-label {
@@ -741,7 +741,7 @@ function showFloatingPanel(result) {
       background: var(--cbs-answer);
       border: 1px solid var(--cbs-answerBorder);
       padding: 14px;
-      border-radius: 9px;
+      border-radius: 14px;
       font-weight: bold;
       color: var(--cbs-answerText);
       line-height: 1.6;
